@@ -1,0 +1,47 @@
+# Environment & secret files
+.env
+.env.*
+backend/.env
+backend/.env.*
+frontend/.env
+frontend/.env.*
+!.env.example
+!backend/.env.example
+!frontend/.env.example
+
+# Heavy model weight binaries (hosted externally on Hugging Face Hub)
+backend/weights/
+backend/weights_onnx/
+*.pth
+*.onnx
+*.npz
+
+# Python virtual environments & caches
+backend/venv/
+backend/.venv/
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Backend runtime image cache (keep backend/data/kaggle_test_manifest.json tracked!)
+backend/data/drive_cache/
+!backend/data/kaggle_test_manifest.json
+
+# Node / Frontend dependencies & build output
+frontend/node_modules/
+frontend/dist/
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Logs & OS / Editor files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,1647 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  analyzeDriveFile,
+  ApiError,
+  fetchDriveProxyImageAsFile,
+  runPrediction,
+} from '../api';
+import {
+  InputPanel,
+  type BatchQueueProgress,
+  type RemoteImageErrorState,
+} from '../components/InputPanel';
+import { useAppLayoutContext } from '../components/Layout';
+import { PrintableReport } from '../components/PrintableReport';
+import {
+  ResultsPanel,
+  type DriveSaveStatus,
+  type PredictionErrorState,
+} from '../components/ResultsPanel';
+import { SaveToDriveModal } from '../components/SaveToDriveModal';
+import {
+  SessionHistoryModal,
+  type SessionBulkDriveProgress,
+} from '../components/SessionHistoryModal';
+import { useAuth } from '../context/AuthContext';
+import {
+  downloadOriginalFileFromDrive,
+  DriveAuthExpiredError,
+  DriveDuplicateEntryError,
+  DriveForbiddenError,
+  DriveNotFoundError,
+  listUserSubfolders,
+  saveAnalysisToDrive,
+} from '../lib/googleDrive';
+import {
+  getCachedDriveImage,
+  isManagedCacheUrl,
+  setCachedDriveImage,
+} from '../lib/imageCache';
+import {
+  addSessionHistoryItem,
+  clearSessionHistoryStore,
+  getSessionHistory,
+  isSessionManagedUrl,
+  removeSessionHistoryItem,
+  updateSessionHistoryItem,
+} from '../lib/sessionHistoryStore';
+import {
+  generateDefaultCaseCode,
+  type AnalysisMode,
+  type CXRClass,
+  type InspectNavigationState,
+  type ModelKey,
+  type PredictResponse,
+  type SessionHistoryItem,
+  type UploadQueueItem,
+} from '../types';
+
+const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/jpg']);
+const ALLOWED_EXTENSIONS = /\.(png|jpe?g)$/i;
+const MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024;
+const LAST_FOLDER_STORAGE_KEY = 'cxr_last_drive_folder_v1';
+
+function loadLastFolderName(): string {
+  try {
+    return sessionStorage.getItem(LAST_FOLDER_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function saveLastFolderName(name: string): void {
+  try {
+    sessionStorage.setItem(LAST_FOLDER_STORAGE_KEY, name);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function formatTimeShort(date: Date): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+function computeSessionConfidence(response: PredictResponse): number | null {
+  if (response.mode === 'single') {
+    return response.result?.confidence ?? null;
+  }
+  if (response.consensus) {
+    const agreed = response.consensus.agreed_class;
+    if (agreed !== null) {
+      const matching = response.results.filter((r) => r.predicted_class === agreed);
+      if (matching.length > 0) {
+        return (
+          Math.round(
+            (matching.reduce((sum, r) => sum + r.confidence, 0) / matching.length) * 100
+          ) / 100
+        );
+      }
+    }
+    return response.consensus.highest_confidence_model.confidence;
+  }
+  return null;
+}
+
+export function AnalisisPage() {
+  const { health, healthState } = useAppLayoutContext();
+  const { user, accessToken, markTokenExpired, refreshSession } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [imageDimensions, setImageDimensions] = useState<{ width: number; height: number } | null>(
+    null
+  );
+  const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>([]);
+  const [activeQueueItemId, setActiveQueueItemId] = useState<string | null>(null);
+  const [batchProgress, setBatchProgress] = useState<BatchQueueProgress | null>(null);
+  const [batchNotice, setBatchNotice] = useState<string | null>(null);
+
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [remoteImageError, setRemoteImageError] = useState<RemoteImageErrorState | null>(null);
+  const [isLoadingRemoteImage, setIsLoadingRemoteImage] = useState(false);
+
+  const [caseCode, setCaseCode] = useState<string>(() => generateDefaultCaseCode());
+  const [notes, setNotes] = useState<string>('');
+  const [activeGroundTruth, setActiveGroundTruth] = useState<CXRClass | null>(null);
+
+  const [mode, setMode] = useState<AnalysisMode>('single');
+  const [selectedModel, setSelectedModel] = useState<ModelKey>('mobilenetv2');
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isReconstructingGradCAM, setIsReconstructingGradCAM] = useState(false);
+  const [predictionError, setPredictionError] = useState<PredictionErrorState | null>(null);
+  const [predictionData, setPredictionData] = useState<PredictResponse | null>(null);
+
+  const [driveSaveStatus, setDriveSaveStatus] = useState<DriveSaveStatus>('unsaved');
+  const [driveSaveError, setDriveSaveError] = useState<string | null>(null);
+  const [driveSaveAuthExpired, setDriveSaveAuthExpired] = useState<boolean>(false);
+  const [activeRemoteDriveId, setActiveRemoteDriveId] = useState<string | null>(null);
+  const [lastInspectRequest, setLastInspectRequest] = useState<InspectNavigationState | null>(null);
+
+  // Save-to-Drive Folder Modal state (shared across ResultsPanel, single session row, & bulk session save)
+  type SaveModalTarget =
+    | { kind: 'current'; allowDuplicate: boolean }
+    | { kind: 'session-one'; item: SessionHistoryItem }
+    | { kind: 'session-all'; items: SessionHistoryItem[] };
+
+  const [saveModalOpen, setSaveModalOpen] = useState(false);
+  const [saveModalTarget, setSaveModalTarget] = useState<SaveModalTarget | null>(null);
+  const [existingFolders, setExistingFolders] = useState<string[]>([]);
+  const [isLoadingFolders, setIsLoadingFolders] = useState(false);
+  const [lastUsedFolder, setLastUsedFolder] = useState<string>(loadLastFolderName);
+  const [saveModalError, setSaveModalError] = useState<string | null>(null);
+
+  // Session History (in-memory store preserved across routes & reopening supports Drive + PDF)
+  const [sessionHistory, setSessionHistory] = useState<SessionHistoryItem[]>(() =>
+    getSessionHistory()
+  );
+  const [activeHistoryId, setActiveHistoryId] = useState<string | null>(null);
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const [savingSessionItemId, setSavingSessionItemId] = useState<string | null>(null);
+  const [bulkDriveProgress, setBulkDriveProgress] = useState<SessionBulkDriveProgress | null>(null);
+  const [sessionDriveNotice, setSessionDriveNotice] = useState<{
+    type: 'success' | 'error';
+    message: string;
+    isAuthExpired?: boolean;
+  } | null>(null);
+
+  const previewUrlRef = useRef<string | null>(null);
+  previewUrlRef.current = previewUrl;
+  const uploadQueueRef = useRef<UploadQueueItem[]>([]);
+  uploadQueueRef.current = uploadQueue;
+  const activeRunIdRef = useRef<number>(0);
+  const batchStopRequestedRef = useRef<boolean>(false);
+
+  const revokeIfSafe = useCallback((url: string | null) => {
+    if (!url || !url.startsWith('blob:')) return;
+    if (isManagedCacheUrl(url) || isSessionManagedUrl(url)) return;
+    if (uploadQueueRef.current.some((q) => q.previewUrl === url)) return;
+    URL.revokeObjectURL(url);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      // On unmount, only revoke standalone temporary URLs (session & cache URLs persist in memory)
+      revokeIfSafe(previewUrlRef.current);
+      for (const q of uploadQueueRef.current) {
+        if (q.previewUrl.startsWith('blob:') && !isManagedCacheUrl(q.previewUrl) && !isSessionManagedUrl(q.previewUrl)) {
+          URL.revokeObjectURL(q.previewUrl);
+        }
+      }
+    };
+  }, [revokeIfSafe]);
+
+  const setLoadedFilePreview = useCallback(
+    (file: File | null, prebuiltObjectUrl?: string | null) => {
+      const nextUrl = prebuiltObjectUrl ?? (file ? URL.createObjectURL(file) : null);
+      if (previewUrlRef.current && previewUrlRef.current !== nextUrl) {
+        revokeIfSafe(previewUrlRef.current);
+      }
+
+      setSelectedFile(file);
+      setPreviewUrl(nextUrl);
+      setImageDimensions(null);
+      setRemoteImageError(null);
+
+      if (!nextUrl) return;
+
+      const img = new Image();
+      img.onload = () => {
+        setImageDimensions({ width: img.naturalWidth, height: img.naturalHeight });
+      };
+      img.onerror = () => {
+        setFileError('Berkas tidak dapat dimuat sebagai gambar yang valid.');
+      };
+      img.src = nextUrl;
+    },
+    [revokeIfSafe]
+  );
+
+  const pushToSessionHistory = useCallback(
+    (params: {
+      response: PredictResponse;
+      fallbackName: string;
+      entryCaseCode: string;
+      entryNotes: string;
+      originalFile: File | null;
+      entryPreviewUrl: string | null;
+      initialDriveStatus?: DriveSaveStatus;
+      remoteDriveId?: string | null;
+      sourceDriveFileId?: string | null;
+      groundTruth?: CXRClass | null;
+    }): SessionHistoryItem => {
+      const {
+        response,
+        fallbackName,
+        entryCaseCode,
+        entryNotes,
+        originalFile,
+        entryPreviewUrl,
+        initialDriveStatus = 'unsaved',
+        remoteDriveId = null,
+        sourceDriveFileId = null,
+        groundTruth = null,
+      } = params;
+
+      const newEntryId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const entry: SessionHistoryItem = {
+        id: newEntryId,
+        createdAt: formatTimeShort(new Date()),
+        filename: response.filename || fallbackName,
+        caseCode: entryCaseCode.trim() || generateDefaultCaseCode(),
+        notes: entryNotes,
+        mode: response.mode,
+        modelKey: response.mode === 'single' ? (response.result?.model_key ?? selectedModel) : null,
+        modelLabel:
+          response.mode === 'compare'
+            ? 'Komparasi 3 Model'
+            : response.result?.model_name || selectedModel,
+        predictedClass:
+          response.mode === 'single'
+            ? (response.result?.predicted_class ?? null)
+            : (response.consensus?.agreed_class ?? null),
+        confidence: computeSessionConfidence(response),
+        response,
+        originalFile,
+        previewUrl: entryPreviewUrl,
+        driveSaveStatus: initialDriveStatus,
+        remoteDriveId,
+        sourceDriveFileId,
+        groundTruth,
+      };
+
+      const nextList = addSessionHistoryItem(entry);
+      setSessionHistory([...nextList]);
+      return entry;
+    },
+    [selectedModel]
+  );
+
+  const handleCaseCodeChange = (value: string) => {
+    setCaseCode(value);
+    if (activeHistoryId) {
+      const next = updateSessionHistoryItem(activeHistoryId, { caseCode: value });
+      setSessionHistory([...next]);
+    }
+  };
+
+  const handleNotesChange = (value: string) => {
+    setNotes(value);
+    if (activeHistoryId) {
+      const next = updateSessionHistoryItem(activeHistoryId, { notes: value });
+      setSessionHistory([...next]);
+    }
+  };
+
+  const persistToGoogleDrive = useCallback(
+    async (
+      file: File | null,
+      response: PredictResponse,
+      saveCaseCode: string,
+      saveNotes: string,
+      folderName: string,
+      tokenOverride?: string | null,
+      allowDuplicate = false
+    ): Promise<boolean> => {
+      const tokenToUse = tokenOverride ?? accessToken;
+      if (!tokenToUse) {
+        setDriveSaveStatus('error');
+        setDriveSaveAuthExpired(true);
+        const msg =
+          'Sesi Google Drive telah kedaluwarsa. Klik Perbarui Sesi Google untuk melanjutkan penyimpanan.';
+        setDriveSaveError(msg);
+        setSaveModalError(msg);
+        markTokenExpired();
+        return false;
+      }
+
+      setDriveSaveStatus('saving');
+      setDriveSaveError(null);
+      setSaveModalError(null);
+      setDriveSaveAuthExpired(false);
+      try {
+        let fileToUpload = file;
+        if (!fileToUpload && activeRemoteDriveId) {
+          const cached = getCachedDriveImage('default-dataset', activeRemoteDriveId);
+          if (cached) {
+            fileToUpload = cached.file;
+          } else {
+            fileToUpload = await fetchDriveProxyImageAsFile(
+              activeRemoteDriveId,
+              response.filename || `${saveCaseCode || 'cxr'}.png`,
+              20_000,
+              tokenToUse
+            );
+            setCachedDriveImage('default-dataset', activeRemoteDriveId, fileToUpload);
+          }
+        }
+        if (!fileToUpload) {
+          throw new Error('Berkas citra asli tidak tersedia untuk diunggah ke Google Drive.');
+        }
+
+        const saved = await saveAnalysisToDrive(tokenToUse, fileToUpload, response, {
+          caseCode: saveCaseCode.trim() || generateDefaultCaseCode(),
+          folderName,
+          notes: saveNotes,
+          groundTruth: activeGroundTruth ?? lastInspectRequest?.groundTruth ?? null,
+          source: activeRemoteDriveId ? 'default_dataset' : 'upload',
+          sourceDriveFileId: activeRemoteDriveId ?? lastInspectRequest?.sourceDriveFileId ?? null,
+          allowDuplicate,
+        });
+        setCachedDriveImage('user-drive', saved.driveFileId, fileToUpload);
+        const resolvedFolder = saved.folderName || folderName;
+        setLastUsedFolder(resolvedFolder);
+        saveLastFolderName(resolvedFolder);
+        setExistingFolders((prev) =>
+          prev.some((f) => f.toLowerCase() === resolvedFolder.toLowerCase())
+            ? prev
+            : [...prev, resolvedFolder].sort((a, b) => a.localeCompare(b, 'id'))
+        );
+        setDriveSaveStatus('saved');
+        setSaveModalOpen(false);
+
+        if (activeHistoryId) {
+          const next = updateSessionHistoryItem(activeHistoryId, {
+            driveSaveStatus: 'saved',
+            savedFolderName: resolvedFolder,
+            caseCode: saveCaseCode.trim() || saved.caseCode,
+            notes: saveNotes,
+          });
+          setSessionHistory([...next]);
+        }
+
+        return true;
+      } catch (err) {
+        if (err instanceof DriveDuplicateEntryError) {
+          setDriveSaveStatus('already_in_drive');
+          setDriveSaveError(null);
+          setDriveSaveAuthExpired(false);
+          setSaveModalOpen(false);
+          if (activeHistoryId) {
+            const next = updateSessionHistoryItem(activeHistoryId, {
+              driveSaveStatus: 'already_in_drive',
+            });
+            setSessionHistory([...next]);
+          }
+          return false;
+        }
+        if (err instanceof DriveAuthExpiredError) {
+          markTokenExpired();
+          setDriveSaveStatus('error');
+          setDriveSaveAuthExpired(true);
+          setDriveSaveError(err.message);
+          setSaveModalError(err.message);
+          setSaveModalOpen(false);
+        } else {
+          const msg =
+            err instanceof Error ? err.message : 'Gagal menyimpan hasil ke Google Drive.';
+          setDriveSaveStatus('error');
+          setDriveSaveAuthExpired(false);
+          setDriveSaveError(msg);
+          setSaveModalError(msg);
+        }
+        return false;
+      }
+    },
+    [
+      accessToken,
+      activeGroundTruth,
+      activeHistoryId,
+      activeRemoteDriveId,
+      lastInspectRequest,
+      markTokenExpired,
+    ]
+  );
+
+  /**
+   * Decoupled remote inspection runner (from /riwayat -> /analisis).
+   */
+  const executeInspectRequest = useCallback(
+    async (navState: InspectNavigationState, tokenOverride?: string | null) => {
+      const runId = ++activeRunIdRef.current;
+      const targetMode: AnalysisMode = navState.preferredMode || 'compare';
+      const targetModel: ModelKey = navState.preferredModel || 'mobilenetv2';
+      const initialSaveStatus: DriveSaveStatus =
+        navState.inspectSource === 'user-drive' || navState.alreadySavedInDrive
+          ? 'already_in_drive'
+          : 'unsaved';
+
+      // Clear local upload queue when inspecting a remote Drive record
+      for (const q of uploadQueueRef.current) {
+        if (
+          q.previewUrl.startsWith('blob:') &&
+          !isManagedCacheUrl(q.previewUrl) &&
+          !isSessionManagedUrl(q.previewUrl)
+        ) {
+          URL.revokeObjectURL(q.previewUrl);
+        }
+      }
+      setUploadQueue([]);
+      setActiveQueueItemId(null);
+      setBatchProgress(null);
+      setBatchNotice(null);
+
+      setLastInspectRequest(navState);
+      setMode(targetMode);
+      setSelectedModel(targetModel);
+      setCaseCode(navState.caseCode || generateDefaultCaseCode());
+      setNotes(navState.notes || '');
+      setActiveGroundTruth(navState.groundTruth ?? null);
+      setFileError(null);
+      setRemoteImageError(null);
+      setPredictionError(null);
+      setDriveSaveStatus(initialSaveStatus);
+      setDriveSaveError(null);
+      setDriveSaveAuthExpired(false);
+
+      if (navState.prefetchedSummary) {
+        setPredictionData(navState.prefetchedSummary);
+      } else {
+        setPredictionData(null);
+      }
+
+      const cachedEntry = getCachedDriveImage(navState.inspectSource, navState.driveFileId);
+      if (cachedEntry) {
+        setLoadedFilePreview(cachedEntry.file, cachedEntry.objectUrl);
+        setIsLoadingRemoteImage(false);
+      } else {
+        revokeIfSafe(previewUrlRef.current);
+        setSelectedFile(null);
+        setPreviewUrl(null);
+        setImageDimensions(null);
+        setIsLoadingRemoteImage(true);
+      }
+
+      setIsSubmitting(true);
+      setIsReconstructingGradCAM(true);
+
+      // ---------- CASE 1: DEFAULT DATASET ----------
+      if (navState.inspectSource === 'default-dataset') {
+        setActiveRemoteDriveId(navState.driveFileId);
+        const tokenForProxy = tokenOverride ?? accessToken;
+        let resolvedFile: File | null = cachedEntry?.file ?? null;
+        let resolvedUrl: string | null = cachedEntry?.objectUrl ?? null;
+
+        const imageTask = (async () => {
+          if (cachedEntry) return;
+          try {
+            const origFile = await fetchDriveProxyImageAsFile(
+              navState.driveFileId,
+              navState.filename,
+              20_000,
+              tokenForProxy
+            );
+            if (activeRunIdRef.current !== runId) return;
+            const cached = setCachedDriveImage('default-dataset', navState.driveFileId, origFile);
+            resolvedFile = cached.file;
+            resolvedUrl = cached.objectUrl;
+            setLoadedFilePreview(cached.file, cached.objectUrl);
+          } catch (err) {
+            if (activeRunIdRef.current !== runId) return;
+            const msg =
+              err instanceof Error
+                ? err.message
+                : 'Gagal mengunduh citra asli dari server proxy.';
+            setRemoteImageError({ message: msg, isAuthError: false });
+          } finally {
+            if (activeRunIdRef.current === runId) {
+              setIsLoadingRemoteImage(false);
+            }
+          }
+        })();
+
+        let finalResponse: PredictResponse | null = null;
+        const gradcamTask = (async () => {
+          try {
+            const response = await analyzeDriveFile(
+              navState.driveFileId,
+              targetMode,
+              targetModel,
+              navState.filename,
+              tokenForProxy
+            );
+            if (activeRunIdRef.current !== runId) return;
+            finalResponse = response;
+            setPredictionData(response);
+            setPredictionError(null);
+          } catch (err) {
+            if (activeRunIdRef.current !== runId) return;
+            if (err instanceof ApiError) {
+              setPredictionError({
+                message: err.message,
+                isValidation: err.status === 400,
+              });
+            } else {
+              setPredictionError({
+                message:
+                  err instanceof Error
+                    ? err.message
+                    : 'Gagal menjalankan rekonstruksi Grad-CAM.',
+                isValidation: false,
+              });
+            }
+          } finally {
+            if (activeRunIdRef.current === runId) {
+              setIsReconstructingGradCAM(false);
+              setIsSubmitting(false);
+            }
+          }
+        })();
+
+        await Promise.allSettled([imageTask, gradcamTask]);
+        if (activeRunIdRef.current === runId && finalResponse) {
+          const entry = pushToSessionHistory({
+            response: finalResponse,
+            fallbackName: navState.filename,
+            entryCaseCode: navState.caseCode,
+            entryNotes: navState.notes || '',
+            originalFile: resolvedFile,
+            entryPreviewUrl: resolvedUrl,
+            initialDriveStatus: initialSaveStatus,
+            remoteDriveId: navState.driveFileId,
+            sourceDriveFileId: navState.driveFileId,
+            groundTruth: navState.groundTruth ?? null,
+          });
+          setActiveHistoryId(entry.id);
+        }
+        return;
+      }
+
+      // ---------- CASE 2: USER HISTORY (PERSONAL GOOGLE DRIVE) ----------
+      setActiveRemoteDriveId(null);
+      let loadedFile: File | null = cachedEntry?.file ?? null;
+      let loadedUrl: string | null = cachedEntry?.objectUrl ?? null;
+
+      if (!loadedFile) {
+        try {
+          let tokenToUse = tokenOverride ?? accessToken;
+          if (!tokenToUse) {
+            tokenToUse = await refreshSession();
+          }
+          if (!tokenToUse) {
+            throw new DriveAuthExpiredError();
+          }
+
+          try {
+            loadedFile = await downloadOriginalFileFromDrive(
+              tokenToUse,
+              navState.driveFileId,
+              navState.filename,
+              20_000
+            );
+            const cached = setCachedDriveImage('user-drive', navState.driveFileId, loadedFile);
+            loadedUrl = cached.objectUrl;
+            if (activeRunIdRef.current !== runId) return;
+            setLoadedFilePreview(cached.file, cached.objectUrl);
+          } catch (driveErr) {
+            if (driveErr instanceof DriveNotFoundError && navState.sourceDriveFileId) {
+              loadedFile = await fetchDriveProxyImageAsFile(
+                navState.sourceDriveFileId,
+                navState.filename,
+                20_000
+              );
+              const cached = setCachedDriveImage(
+                'default-dataset',
+                navState.sourceDriveFileId,
+                loadedFile
+              );
+              loadedUrl = cached.objectUrl;
+              if (activeRunIdRef.current !== runId) return;
+              setLoadedFilePreview(cached.file, cached.objectUrl);
+            } else {
+              throw driveErr;
+            }
+          }
+        } catch (err) {
+          if (activeRunIdRef.current !== runId) return;
+          const isAuth =
+            err instanceof DriveAuthExpiredError || err instanceof DriveForbiddenError;
+          if (err instanceof DriveAuthExpiredError) {
+            markTokenExpired();
+          }
+          const msg =
+            err instanceof Error
+              ? err.message
+              : 'Gagal mengunduh citra asli dari Google Drive.';
+          setRemoteImageError({ message: msg, isAuthError: isAuth });
+          setPredictionError({ message: msg, isValidation: false });
+          setIsReconstructingGradCAM(false);
+          setIsSubmitting(false);
+          return;
+        } finally {
+          if (activeRunIdRef.current === runId) {
+            setIsLoadingRemoteImage(false);
+          }
+        }
+      }
+
+      if (!loadedFile || activeRunIdRef.current !== runId) {
+        if (activeRunIdRef.current === runId) {
+          setIsReconstructingGradCAM(false);
+          setIsSubmitting(false);
+        }
+        return;
+      }
+
+      try {
+        const response = await runPrediction(loadedFile, targetMode, targetModel);
+        if (activeRunIdRef.current !== runId) return;
+        setPredictionData(response);
+        setPredictionError(null);
+        const entry = pushToSessionHistory({
+          response,
+          fallbackName: navState.filename,
+          entryCaseCode: navState.caseCode,
+          entryNotes: navState.notes || '',
+          originalFile: loadedFile,
+          entryPreviewUrl: loadedUrl,
+          initialDriveStatus: initialSaveStatus,
+          remoteDriveId: null,
+          sourceDriveFileId: navState.sourceDriveFileId ?? null,
+          groundTruth: navState.groundTruth ?? null,
+        });
+        setActiveHistoryId(entry.id);
+      } catch (err) {
+        if (activeRunIdRef.current !== runId) return;
+        if (err instanceof ApiError) {
+          setPredictionError({
+            message: err.message,
+            isValidation: err.status === 400,
+          });
+        } else {
+          setPredictionError({
+            message:
+              err instanceof Error
+                ? err.message
+                : 'Gagal menjalankan rekonstruksi Grad-CAM.',
+            isValidation: false,
+          });
+        }
+      } finally {
+        if (activeRunIdRef.current === runId) {
+          setIsReconstructingGradCAM(false);
+          setIsSubmitting(false);
+        }
+      }
+    },
+    [
+      accessToken,
+      markTokenExpired,
+      refreshSession,
+      revokeIfSafe,
+      setLoadedFilePreview,
+      pushToSessionHistory,
+    ]
+  );
+
+  // Trigger inspection when navigating from /riwayat
+  useEffect(() => {
+    const navState = location.state as InspectNavigationState | null;
+    if (!navState || !navState.inspectSource || !navState.driveFileId) {
+      return;
+    }
+
+    navigate(location.pathname, { replace: true, state: null });
+    void executeInspectRequest(navState);
+  }, [location.state, location.pathname, navigate, executeInspectRequest]);
+
+  /**
+   * Multi-file handler: validates each individual file against format & 15 MB per-file limit,
+   * adds valid files to the upload queue, and reports any skipped files cleanly.
+   */
+  const handleFilesSelect = (incomingFiles: File[]) => {
+    if (incomingFiles.length === 0) return;
+
+    activeRunIdRef.current += 1;
+    setRemoteImageError(null);
+    setPredictionError(null);
+    setBatchNotice(null);
+    setActiveRemoteDriveId(null);
+    setLastInspectRequest(null);
+    setActiveGroundTruth(null);
+    setIsLoadingRemoteImage(false);
+    setIsReconstructingGradCAM(false);
+
+    const validFiles: File[] = [];
+    const rejectedReasons: string[] = [];
+
+    for (const file of incomingFiles) {
+      const hasValidMime = file.type ? ALLOWED_MIME_TYPES.has(file.type.toLowerCase()) : false;
+      const hasValidExt = ALLOWED_EXTENSIONS.test(file.name);
+
+      if (!hasValidMime && !hasValidExt) {
+        rejectedReasons.push(`${file.name} (format bukan PNG/JPG)`);
+        continue;
+      }
+      if (file.size === 0) {
+        rejectedReasons.push(`${file.name} (berkas kosong)`);
+        continue;
+      }
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        rejectedReasons.push(`${file.name} (> 15 MB)`);
+        continue;
+      }
+      validFiles.push(file);
+    }
+
+    if (rejectedReasons.length > 0) {
+      const preview = rejectedReasons.slice(0, 3).join(', ');
+      const extra =
+        rejectedReasons.length > 3 ? ` dan ${rejectedReasons.length - 3} berkas lainnya` : '';
+      setFileError(
+        `${rejectedReasons.length} berkas dilewati (batas 15 MB per file, format PNG/JPG): ${preview}${extra}.`
+      );
+    } else {
+      setFileError(null);
+    }
+
+    if (validFiles.length === 0) {
+      return;
+    }
+
+    // If current queue already completed (no pending items left), start a fresh queue;
+    // otherwise append new files to the existing pending queue.
+    const hasPendingExisting = uploadQueue.some((q) => q.status === 'pending');
+    const baseQueue = hasPendingExisting ? uploadQueue : [];
+
+    if (!hasPendingExisting) {
+      for (const old of uploadQueue) {
+        if (
+          old.previewUrl.startsWith('blob:') &&
+          !isManagedCacheUrl(old.previewUrl) &&
+          !isSessionManagedUrl(old.previewUrl)
+        ) {
+          URL.revokeObjectURL(old.previewUrl);
+        }
+      }
+    }
+
+    const existingKeys = new Set(
+      baseQueue.map((q) => `${q.file.name}::${q.file.size}::${q.file.lastModified}`)
+    );
+    const newItems: UploadQueueItem[] = [];
+
+    for (const file of validFiles) {
+      const key = `${file.name}::${file.size}::${file.lastModified}`;
+      if (existingKeys.has(key)) continue;
+      existingKeys.add(key);
+      newItems.push({
+        id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        file,
+        previewUrl: URL.createObjectURL(file),
+        status: 'pending',
+      });
+    }
+
+    if (newItems.length === 0) return;
+
+    const nextQueue = [...baseQueue, ...newItems];
+    setUploadQueue(nextQueue);
+
+    if (!hasPendingExisting) {
+      const first = nextQueue[0];
+      setActiveQueueItemId(first.id);
+      setLoadedFilePreview(first.file, first.previewUrl);
+      setPredictionData(null);
+      setActiveHistoryId(null);
+      setDriveSaveStatus('unsaved');
+      setDriveSaveError(null);
+      setDriveSaveAuthExpired(false);
+      setCaseCode(generateDefaultCaseCode());
+    }
+  };
+
+  const handleSelectQueueItem = (item: UploadQueueItem) => {
+    setActiveQueueItemId(item.id);
+    setLoadedFilePreview(item.file, item.previewUrl);
+
+    // If this queue item already completed and has a session entry, jump straight to its full result
+    if (item.sessionEntryId) {
+      const entry = sessionHistory.find((s) => s.id === item.sessionEntryId);
+      if (entry) {
+        handleSelectHistoryItem(entry);
+        return;
+      }
+    }
+
+    if (item.status === 'error' && item.errorMessage) {
+      setPredictionData(null);
+      setPredictionError({
+        message: `${item.file.name}: ${item.errorMessage}`,
+        isValidation: item.errorMessage.toLowerCase().includes('berwarna'),
+      });
+    }
+  };
+
+  const handleRemoveQueueItem = (id: string) => {
+    const target = uploadQueue.find((q) => q.id === id);
+    const remaining = uploadQueue.filter((q) => q.id !== id);
+    setUploadQueue(remaining);
+
+    if (
+      target &&
+      target.previewUrl.startsWith('blob:') &&
+      !isManagedCacheUrl(target.previewUrl) &&
+      !isSessionManagedUrl(target.previewUrl)
+    ) {
+      URL.revokeObjectURL(target.previewUrl);
+    }
+
+    if (remaining.length === 0) {
+      setActiveQueueItemId(null);
+      setSelectedFile(null);
+      setPreviewUrl(null);
+      setImageDimensions(null);
+      setPredictionData(null);
+      setActiveHistoryId(null);
+      setDriveSaveStatus('unsaved');
+      return;
+    }
+
+    if (activeQueueItemId === id) {
+      const nextActive = remaining[0];
+      setActiveQueueItemId(nextActive.id);
+      setLoadedFilePreview(nextActive.file, nextActive.previewUrl);
+    }
+  };
+
+  const handleClearFile = () => {
+    activeRunIdRef.current += 1;
+    batchStopRequestedRef.current = true;
+
+    for (const q of uploadQueue) {
+      if (
+        q.previewUrl.startsWith('blob:') &&
+        !isManagedCacheUrl(q.previewUrl) &&
+        !isSessionManagedUrl(q.previewUrl)
+      ) {
+        URL.revokeObjectURL(q.previewUrl);
+      }
+    }
+    revokeIfSafe(previewUrl);
+
+    setUploadQueue([]);
+    setActiveQueueItemId(null);
+    setBatchProgress(null);
+    setBatchNotice(null);
+    setSelectedFile(null);
+    setPreviewUrl(null);
+    setImageDimensions(null);
+    setFileError(null);
+    setRemoteImageError(null);
+    setPredictionError(null);
+    setPredictionData(null);
+    setActiveHistoryId(null);
+    setActiveRemoteDriveId(null);
+    setLastInspectRequest(null);
+    setActiveGroundTruth(null);
+    setDriveSaveStatus('unsaved');
+    setDriveSaveError(null);
+    setDriveSaveAuthExpired(false);
+    setIsLoadingRemoteImage(false);
+    setIsReconstructingGradCAM(false);
+    setCaseCode(generateDefaultCaseCode());
+    setNotes('');
+  };
+
+  const handleStopBatch = () => {
+    batchStopRequestedRef.current = true;
+  };
+
+  /**
+   * Sequential queue runner: processes 1 image at a time (e.g. 1..10),
+   * immediately pushing every completed result into "Riwayat Sesi Ini" with its original File
+   * so Google Drive save & PDF export work on every single session item.
+   */
+  const handleRunAnalysis = async () => {
+    // Fallback for remote Drive re-run when uploadQueue is empty
+    if (uploadQueue.length === 0) {
+      if (!selectedFile && !activeRemoteDriveId) return;
+
+      const runId = ++activeRunIdRef.current;
+      setIsSubmitting(true);
+      setIsReconstructingGradCAM(true);
+      setPredictionError(null);
+      setBatchNotice(null);
+      setActiveHistoryId(null);
+      setDriveSaveStatus('unsaved');
+      setDriveSaveError(null);
+      setDriveSaveAuthExpired(false);
+
+      try {
+        const response =
+          activeRemoteDriveId && !selectedFile
+            ? await analyzeDriveFile(activeRemoteDriveId, mode, selectedModel, undefined, accessToken)
+            : await runPrediction(selectedFile!, mode, selectedModel);
+
+        if (activeRunIdRef.current !== runId) return;
+        setPredictionData(response);
+        const entry = pushToSessionHistory({
+          response,
+          fallbackName: selectedFile?.name || 'citra_cxr.png',
+          entryCaseCode: caseCode,
+          entryNotes: notes,
+          originalFile: selectedFile,
+          entryPreviewUrl: previewUrl,
+          initialDriveStatus: 'unsaved',
+          remoteDriveId: activeRemoteDriveId,
+          sourceDriveFileId: activeRemoteDriveId ?? lastInspectRequest?.sourceDriveFileId ?? null,
+          groundTruth: activeGroundTruth,
+        });
+        setActiveHistoryId(entry.id);
+      } catch (err) {
+        if (activeRunIdRef.current !== runId) return;
+        setPredictionData(null);
+        if (err instanceof ApiError) {
+          setPredictionError({
+            message: err.message,
+            isValidation: err.status === 400,
+          });
+        } else {
+          setPredictionError({
+            message:
+              err instanceof Error
+                ? err.message
+                : 'Terjadi kesalahan saat menghubungi server inferensi.',
+            isValidation: false,
+          });
+        }
+      } finally {
+        if (activeRunIdRef.current === runId) {
+          setIsSubmitting(false);
+          setIsReconstructingGradCAM(false);
+        }
+      }
+      return;
+    }
+
+    // Sequential queue execution for local uploaded file(s)
+    const pendingItems = uploadQueue.filter((q) => q.status === 'pending');
+    const itemsToRun = pendingItems.length > 0 ? pendingItems : uploadQueue;
+    const isBatch = itemsToRun.length > 1;
+    const baseCode = caseCode.trim() || generateDefaultCaseCode();
+    const padDigits = itemsToRun.length >= 100 ? 3 : 2;
+
+    const runId = ++activeRunIdRef.current;
+    batchStopRequestedRef.current = false;
+    setIsSubmitting(true);
+    setIsReconstructingGradCAM(true);
+    setPredictionError(null);
+    setBatchNotice(null);
+    setDriveSaveError(null);
+    setDriveSaveAuthExpired(false);
+
+    // If re-running an already finished queue, reset target statuses to pending
+    if (pendingItems.length === 0) {
+      setUploadQueue((prev) =>
+        prev.map((q) => ({ ...q, status: 'pending', errorMessage: undefined }))
+      );
+    }
+
+    let successCount = 0;
+    let errorCount = 0;
+    let lastErrorObj: PredictionErrorState | null = null;
+    let stoppedEarly = false;
+
+    for (let i = 0; i < itemsToRun.length; i++) {
+      if (activeRunIdRef.current !== runId) return;
+      if (batchStopRequestedRef.current) {
+        stoppedEarly = true;
+        break;
+      }
+
+      const queueItem = itemsToRun[i];
+      const itemCaseCode = isBatch
+        ? `${baseCode}-${String(i + 1).padStart(padDigits, '0')}`
+        : baseCode;
+
+      setActiveQueueItemId(queueItem.id);
+      setLoadedFilePreview(queueItem.file, queueItem.previewUrl);
+      if (isBatch) {
+        setBatchProgress({
+          current: i + 1,
+          total: itemsToRun.length,
+          currentFilename: queueItem.file.name,
+        });
+      }
+
+      setUploadQueue((prev) =>
+        prev.map((q) =>
+          q.id === queueItem.id
+            ? { ...q, status: 'processing', caseCode: itemCaseCode, errorMessage: undefined }
+            : q
+        )
+      );
+
+      try {
+        const response = await runPrediction(queueItem.file, mode, selectedModel);
+        if (activeRunIdRef.current !== runId) return;
+
+        const entry = pushToSessionHistory({
+          response,
+          fallbackName: queueItem.file.name,
+          entryCaseCode: itemCaseCode,
+          entryNotes: notes,
+          originalFile: queueItem.file,
+          entryPreviewUrl: queueItem.previewUrl,
+          initialDriveStatus: 'unsaved',
+        });
+
+        successCount += 1;
+        setPredictionData(response);
+        setPredictionError(null);
+        setActiveHistoryId(entry.id);
+        setCaseCode(itemCaseCode);
+        setDriveSaveStatus('unsaved');
+        setDriveSaveError(null);
+        setDriveSaveAuthExpired(false);
+
+        setUploadQueue((prev) =>
+          prev.map((q) =>
+            q.id === queueItem.id
+              ? { ...q, status: 'done', caseCode: itemCaseCode, sessionEntryId: entry.id }
+              : q
+          )
+        );
+      } catch (err) {
+        if (activeRunIdRef.current !== runId) return;
+        errorCount += 1;
+        const errState: PredictionErrorState =
+          err instanceof ApiError
+            ? { message: err.message, isValidation: err.status === 400 }
+            : {
+                message:
+                  err instanceof Error
+                    ? err.message
+                    : 'Terjadi kesalahan saat menghubungi server inferensi.',
+                isValidation: false,
+              };
+        lastErrorObj = errState;
+
+        setUploadQueue((prev) =>
+          prev.map((q) =>
+            q.id === queueItem.id
+              ? { ...q, status: 'error', caseCode: itemCaseCode, errorMessage: errState.message }
+              : q
+          )
+        );
+
+        if (!isBatch) {
+          setPredictionData(null);
+          setPredictionError(errState);
+        }
+      }
+    }
+
+    if (activeRunIdRef.current !== runId) return;
+
+    setBatchProgress(null);
+    setIsSubmitting(false);
+    setIsReconstructingGradCAM(false);
+
+    if (isBatch) {
+      if (successCount === 0 && lastErrorObj) {
+        setPredictionData(null);
+        setPredictionError(lastErrorObj);
+      } else {
+        const parts = [`${successCount} dari ${itemsToRun.length} citra selesai diproses dan masuk ke Riwayat Sesi Ini.`];
+        if (errorCount > 0) {
+          parts.push(`${errorCount} citra ditolak/gagal (arahkan kursor ke item bertanda merah di antrian untuk detail).`);
+        }
+        if (stoppedEarly) {
+          parts.push('Sisa antrian dihentikan oleh pengguna.');
+        }
+        setBatchNotice(parts.join(' '));
+      }
+    }
+  };
+
+  const loadFoldersAndOpenModal = async (
+    target: SaveModalTarget,
+    tokenOverride?: string | null,
+    origin: 'panel' | 'session-modal' = 'panel'
+  ) => {
+    const tokenToUse = tokenOverride ?? accessToken;
+    if (!tokenToUse) {
+      markTokenExpired();
+      const msg =
+        'Sesi Google Drive telah kedaluwarsa. Klik Perbarui Sesi Google untuk melanjutkan penyimpanan.';
+      if (origin === 'session-modal') {
+        setSessionDriveNotice({ type: 'error', message: msg, isAuthExpired: true });
+      } else {
+        setDriveSaveStatus('error');
+        setDriveSaveAuthExpired(true);
+        setDriveSaveError(msg);
+      }
+      return;
+    }
+
+    setSaveModalTarget(target);
+    setSaveModalError(null);
+    setSaveModalOpen(true);
+
+    setIsLoadingFolders(true);
+    try {
+      const folders = await listUserSubfolders(tokenToUse);
+      setExistingFolders(folders);
+    } catch (err) {
+      if (err instanceof DriveAuthExpiredError) {
+        markTokenExpired();
+        setSaveModalOpen(false);
+        setSaveModalTarget(null);
+        if (origin === 'session-modal') {
+          setSessionDriveNotice({ type: 'error', message: err.message, isAuthExpired: true });
+        } else {
+          setDriveSaveStatus('error');
+          setDriveSaveAuthExpired(true);
+          setDriveSaveError(err.message);
+        }
+      }
+    } finally {
+      setIsLoadingFolders(false);
+    }
+  };
+
+  const openSaveFolderModal = async (tokenOverride?: string | null) => {
+    if ((!selectedFile && !activeRemoteDriveId) || !predictionData) return;
+    const allowDuplicate =
+      driveSaveStatus === 'already_in_drive' && lastInspectRequest?.inspectSource === 'user-drive';
+    await loadFoldersAndOpenModal({ kind: 'current', allowDuplicate }, tokenOverride, 'panel');
+  };
+
+  const handleOpenSaveOneFromSession = (item: SessionHistoryItem) => {
+    if (!item.originalFile && !item.remoteDriveId) return;
+    setSessionDriveNotice(null);
+    void loadFoldersAndOpenModal({ kind: 'session-one', item }, undefined, 'session-modal');
+  };
+
+  const handleOpenSaveAllFromSession = () => {
+    const unsavedItems = sessionHistory.filter(
+      (item) =>
+        item.driveSaveStatus !== 'saved' &&
+        item.driveSaveStatus !== 'already_in_drive' &&
+        Boolean(item.originalFile || item.remoteDriveId)
+    );
+    if (unsavedItems.length === 0) return;
+    setSessionDriveNotice(null);
+    void loadFoldersAndOpenModal(
+      { kind: 'session-all', items: unsavedItems },
+      undefined,
+      'session-modal'
+    );
+  };
+
+  const uploadSingleSessionEntryToDrive = async (
+    item: SessionHistoryItem,
+    folderName: string,
+    tokenToUse: string
+  ): Promise<{ outcome: 'saved' | 'duplicate'; resolvedFolder: string }> => {
+    let fileToUpload: File | null = item.originalFile ?? null;
+    if (!fileToUpload && item.remoteDriveId) {
+      const cached = getCachedDriveImage('default-dataset', item.remoteDriveId);
+      if (cached) {
+        fileToUpload = cached.file;
+      } else {
+        fileToUpload = await fetchDriveProxyImageAsFile(
+          item.remoteDriveId,
+          item.filename || `${item.caseCode || 'cxr'}.png`,
+          20_000,
+          tokenToUse
+        );
+        setCachedDriveImage('default-dataset', item.remoteDriveId, fileToUpload);
+      }
+    }
+    if (!fileToUpload) {
+      throw new Error(`Berkas asli untuk ${item.caseCode || item.filename} tidak tersedia.`);
+    }
+
+    try {
+      const saved = await saveAnalysisToDrive(tokenToUse, fileToUpload, item.response, {
+        caseCode: item.caseCode.trim() || generateDefaultCaseCode(),
+        folderName,
+        notes: item.notes || '',
+        groundTruth: item.groundTruth ?? null,
+        source: item.remoteDriveId ? 'default_dataset' : 'upload',
+        sourceDriveFileId: item.sourceDriveFileId ?? item.remoteDriveId ?? null,
+        allowDuplicate: false,
+      });
+
+      setCachedDriveImage('user-drive', saved.driveFileId, fileToUpload);
+      const resolvedFolder = saved.folderName || folderName;
+      setLastUsedFolder(resolvedFolder);
+      saveLastFolderName(resolvedFolder);
+      setExistingFolders((prev) =>
+        prev.some((f) => f.toLowerCase() === resolvedFolder.toLowerCase())
+          ? prev
+          : [...prev, resolvedFolder].sort((a, b) => a.localeCompare(b, 'id'))
+      );
+
+      const nextList = updateSessionHistoryItem(item.id, {
+        driveSaveStatus: 'saved',
+        savedFolderName: resolvedFolder,
+      });
+      setSessionHistory([...nextList]);
+      if (activeHistoryId === item.id) {
+        setDriveSaveStatus('saved');
+        setDriveSaveError(null);
+        setDriveSaveAuthExpired(false);
+      }
+
+      return { outcome: 'saved', resolvedFolder };
+    } catch (err) {
+      if (err instanceof DriveDuplicateEntryError) {
+        const nextList = updateSessionHistoryItem(item.id, {
+          driveSaveStatus: 'already_in_drive',
+        });
+        setSessionHistory([...nextList]);
+        if (activeHistoryId === item.id) {
+          setDriveSaveStatus('already_in_drive');
+        }
+        return { outcome: 'duplicate', resolvedFolder: folderName };
+      }
+      throw err;
+    }
+  };
+
+  const handleConfirmSaveFolder = async (folderName: string) => {
+    if (!saveModalTarget) return;
+
+    // Case 1: Current active analysis from ResultsPanel
+    if (saveModalTarget.kind === 'current') {
+      if ((!selectedFile && !activeRemoteDriveId) || !predictionData) return;
+      await persistToGoogleDrive(
+        selectedFile,
+        predictionData,
+        caseCode,
+        notes,
+        folderName,
+        undefined,
+        saveModalTarget.allowDuplicate
+      );
+      return;
+    }
+
+    const tokenToUse = accessToken;
+    if (!tokenToUse) {
+      markTokenExpired();
+      setSaveModalOpen(false);
+      setSaveModalTarget(null);
+      setSessionDriveNotice({
+        type: 'error',
+        message:
+          'Sesi Google Drive telah kedaluwarsa. Klik Perbarui Sesi Google untuk melanjutkan penyimpanan.',
+        isAuthExpired: true,
+      });
+      return;
+    }
+
+    // Close folder picker immediately so live progress shows cleanly inside SessionHistoryModal
+    setSaveModalOpen(false);
+
+    // Case 2: Save 1 specific session row from SessionHistoryModal
+    if (saveModalTarget.kind === 'session-one') {
+      const targetItem = saveModalTarget.item;
+      setSavingSessionItemId(targetItem.id);
+      setSessionDriveNotice(null);
+      try {
+        const { outcome, resolvedFolder } = await uploadSingleSessionEntryToDrive(
+          targetItem,
+          folderName,
+          tokenToUse
+        );
+        setSessionDriveNotice({
+          type: 'success',
+          message:
+            outcome === 'saved'
+              ? `${targetItem.caseCode || targetItem.filename} berhasil disimpan ke Drive Saya / ${resolvedFolder}.`
+              : `${targetItem.caseCode || targetItem.filename} sudah tersimpan di Google Drive sebelumnya.`,
+        });
+      } catch (err) {
+        if (err instanceof DriveAuthExpiredError) {
+          markTokenExpired();
+          setSessionDriveNotice({ type: 'error', message: err.message, isAuthExpired: true });
+        } else {
+          setSessionDriveNotice({
+            type: 'error',
+            message:
+              err instanceof Error ? err.message : 'Gagal menyimpan sesi ini ke Google Drive.',
+          });
+        }
+      } finally {
+        setSavingSessionItemId(null);
+        setSaveModalTarget(null);
+      }
+      return;
+    }
+
+    // Case 3: Save ALL unsaved session rows sequentially 1-by-1 (avoids history.json race conditions)
+    if (saveModalTarget.kind === 'session-all') {
+      const queueToSave = saveModalTarget.items;
+      setSessionDriveNotice(null);
+      let savedCount = 0;
+      let duplicateCount = 0;
+      let failedCount = 0;
+      let resolvedFolderFinal = folderName;
+      let authExpiredMsg: string | null = null;
+
+      for (let i = 0; i < queueToSave.length; i++) {
+        const item = queueToSave[i];
+        setSavingSessionItemId(item.id);
+        setBulkDriveProgress({
+          current: i + 1,
+          total: queueToSave.length,
+          currentLabel: `${item.caseCode || item.filename} (${item.filename})`,
+        });
+
+        try {
+          const { outcome, resolvedFolder } = await uploadSingleSessionEntryToDrive(
+            item,
+            folderName,
+            tokenToUse
+          );
+          resolvedFolderFinal = resolvedFolder;
+          if (outcome === 'saved') savedCount += 1;
+          else duplicateCount += 1;
+        } catch (err) {
+          if (err instanceof DriveAuthExpiredError) {
+            markTokenExpired();
+            authExpiredMsg = err.message;
+            break;
+          }
+          failedCount += 1;
+        }
+      }
+
+      setSavingSessionItemId(null);
+      setBulkDriveProgress(null);
+      setSaveModalTarget(null);
+
+      if (authExpiredMsg) {
+        setSessionDriveNotice({
+          type: 'error',
+          message: `${savedCount} citra tersimpan sebelum sesi Google kedaluwarsa. Klik Perbarui Sesi Google untuk melanjutkan sisanya.`,
+          isAuthExpired: true,
+        });
+      } else if (failedCount > 0 && savedCount === 0) {
+        setSessionDriveNotice({
+          type: 'error',
+          message: `Gagal menyimpan ${failedCount} citra ke Google Drive. Periksa koneksi lalu coba ulang.`,
+        });
+      } else {
+        const summaryParts: string[] = [];
+        if (savedCount > 0) {
+          summaryParts.push(
+            `${savedCount} citra berhasil disimpan ke Drive Saya / ${resolvedFolderFinal}.`
+          );
+        }
+        if (duplicateCount > 0) {
+          summaryParts.push(`${duplicateCount} citra sudah tersimpan sebelumnya.`);
+        }
+        if (failedCount > 0) {
+          summaryParts.push(`${failedCount} citra gagal diunggah.`);
+        }
+        setSessionDriveNotice({
+          type: failedCount > 0 ? 'error' : 'success',
+          message: summaryParts.join(' '),
+        });
+      }
+    }
+  };
+
+  const handleRenewAndSaveToDrive = async () => {
+    if ((!selectedFile && !activeRemoteDriveId) || !predictionData) return;
+    const newToken = await refreshSession();
+    if (newToken) {
+      setDriveSaveAuthExpired(false);
+      setDriveSaveError(null);
+      await openSaveFolderModal(newToken);
+    }
+  };
+
+  const handleRenewFromSessionModal = async () => {
+    const newToken = await refreshSession();
+    if (newToken) {
+      setSessionDriveNotice(null);
+    }
+  };
+
+  const handleRetryInspect = () => {
+    if (lastInspectRequest) {
+      void executeInspectRequest(lastInspectRequest);
+    }
+  };
+
+  const handleRenewAndRetryInspect = async () => {
+    const newToken = await refreshSession();
+    if (newToken && lastInspectRequest) {
+      void executeInspectRequest(lastInspectRequest, newToken);
+    }
+  };
+
+  /**
+   * Reopen any item from Session History popup with FULL state restored:
+   * - originalFile & remoteDriveId -> Google Drive save stays 100% functional
+   * - full response (Grad-CAM + probabilities + consensus) + caseCode + notes -> A4 PDF print stays 100% functional
+   */
+  const handleSelectHistoryItem = (item: SessionHistoryItem) => {
+    setPredictionError(null);
+    setRemoteImageError(null);
+    setBatchNotice(null);
+    setPredictionData(item.response);
+    setActiveHistoryId(item.id);
+    setCaseCode(item.caseCode || generateDefaultCaseCode());
+    setNotes(item.notes || '');
+    setMode(item.mode);
+    if (item.modelKey) {
+      setSelectedModel(item.modelKey);
+    }
+    setActiveGroundTruth(item.groundTruth ?? null);
+    setActiveRemoteDriveId(item.remoteDriveId ?? null);
+    setDriveSaveStatus(item.driveSaveStatus ?? 'unsaved');
+    setDriveSaveError(null);
+    setDriveSaveAuthExpired(false);
+
+    const restoredPreview =
+      item.previewUrl ||
+      (item.response.original_image_base64
+        ? `data:image/png;base64,${item.response.original_image_base64}`
+        : null);
+
+    setSelectedFile(item.originalFile ?? null);
+    setPreviewUrl(restoredPreview);
+    setImageDimensions(item.response.original_dimensions ?? null);
+
+    // Highlight matching queue item if it is still in uploadQueue
+    const matchedQueue = uploadQueue.find((q) => q.sessionEntryId === item.id);
+    setActiveQueueItemId(matchedQueue ? matchedQueue.id : null);
+  };
+
+  const handleDeleteOneHistory = (id: string) => {
+    const next = removeSessionHistoryItem(id);
+    setSessionHistory([...next]);
+    if (activeHistoryId === id) {
+      setActiveHistoryId(null);
+    }
+  };
+
+  const handleClearHistory = () => {
+    const next = clearSessionHistoryStore();
+    setSessionHistory([...next]);
+    setActiveHistoryId(null);
+  };
+
+  return (
+    <>
+      <div className="print:hidden grid grid-cols-1 items-start gap-4 lg:grid-cols-[364px_minmax(0,1fr)]">
+        <InputPanel
+          selectedFile={selectedFile}
+          previewUrl={previewUrl}
+          imageDimensions={imageDimensions}
+          uploadQueue={uploadQueue}
+          activeQueueItemId={activeQueueItemId}
+          batchProgress={batchProgress}
+          fileError={fileError}
+          remoteImageError={remoteImageError}
+          caseCode={caseCode}
+          notes={notes}
+          mode={mode}
+          selectedModel={selectedModel}
+          health={health}
+          backendOffline={healthState === 'offline'}
+          isSubmitting={isSubmitting}
+          isLoadingRemoteImage={isLoadingRemoteImage}
+          sessionHistoryCount={sessionHistory.length}
+          onFilesSelect={handleFilesSelect}
+          onSelectQueueItem={handleSelectQueueItem}
+          onRemoveQueueItem={handleRemoveQueueItem}
+          onClearFile={handleClearFile}
+          onCaseCodeChange={handleCaseCodeChange}
+          onNotesChange={handleNotesChange}
+          onModeChange={setMode}
+          onModelChange={setSelectedModel}
+          onRunAnalysis={() => void handleRunAnalysis()}
+          onStopBatch={handleStopBatch}
+          onRetryRemoteInspect={lastInspectRequest ? handleRetryInspect : undefined}
+          onRenewGoogleSession={() => void handleRenewAndRetryInspect()}
+          onOpenSessionHistory={() => setHistoryModalOpen(true)}
+        />
+
+        <div className="min-w-0 space-y-3">
+          {batchNotice && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-2.5 text-xs text-[#065F46] dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-200"
+            >
+              <span>{batchNotice}</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHistoryModalOpen(true)}
+                  className="rounded-md border border-current/30 bg-white/80 px-2.5 py-1 text-[11px] font-medium transition-colors hover:bg-white dark:bg-black/25 dark:hover:bg-black/45"
+                >
+                  Lihat Riwayat Sesi ({sessionHistory.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBatchNotice(null)}
+                  className="rounded px-1.5 py-0.5 text-[11px] opacity-80 transition-colors hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+          )}
+
+          <ResultsPanel
+            data={predictionData}
+            caseCode={caseCode}
+            previewUrl={previewUrl}
+            isSubmitting={isSubmitting}
+            isReconstructingGradCAM={isReconstructingGradCAM}
+            canSaveToDrive={Boolean(
+              (selectedFile || activeRemoteDriveId) && predictionData && !isSubmitting
+            )}
+            mode={mode}
+            error={predictionError}
+            driveSaveStatus={driveSaveStatus}
+            driveSaveError={driveSaveError}
+            driveSaveAuthExpired={driveSaveAuthExpired}
+            onSaveToDrive={
+              driveSaveStatus === 'already_in_drive' &&
+              lastInspectRequest?.inspectSource === 'default-dataset'
+                ? undefined
+                : () => void openSaveFolderModal()
+            }
+            onRenewAndSaveToDrive={() => void handleRenewAndSaveToDrive()}
+            onRetryInspect={lastInspectRequest ? handleRetryInspect : undefined}
+          />
+        </div>
+      </div>
+
+      {/* Session History Popup Modal */}
+      <SessionHistoryModal
+        open={historyModalOpen}
+        items={sessionHistory}
+        activeHistoryId={activeHistoryId}
+        savingItemId={savingSessionItemId}
+        bulkDriveProgress={bulkDriveProgress}
+        driveNotice={sessionDriveNotice}
+        suppressEscape={saveModalOpen}
+        onSelect={handleSelectHistoryItem}
+        onSaveOneToDrive={handleOpenSaveOneFromSession}
+        onSaveAllToDrive={handleOpenSaveAllFromSession}
+        onRenewGoogleSession={() => void handleRenewFromSessionModal()}
+        onDismissDriveNotice={() => setSessionDriveNotice(null)}
+        onDeleteOne={handleDeleteOneHistory}
+        onClearAll={handleClearHistory}
+        onClose={() => {
+          setHistoryModalOpen(false);
+          setSessionDriveNotice(null);
+        }}
+      />
+
+      {/* Save-to-Drive Folder Picker Modal */}
+      <SaveToDriveModal
+        open={saveModalOpen}
+        title={
+          saveModalTarget?.kind === 'session-all'
+            ? 'Simpan Semua Sesi ke Folder Google Drive'
+            : saveModalTarget?.kind === 'session-one'
+              ? 'Simpan Sesi ke Folder Google Drive'
+              : 'Simpan Analisis ke Folder Google Drive'
+        }
+        subtitle={
+          saveModalTarget?.kind === 'session-all'
+            ? `${saveModalTarget.items.length} citra belum tersimpan akan diunggah berurutan ke folder ini`
+            : saveModalTarget?.kind === 'session-one'
+              ? `${saveModalTarget.item.caseCode || 'Kasus'} · ${saveModalTarget.item.filename}`
+              : `${caseCode || 'Kasus Baru'} · ${predictionData?.filename || selectedFile?.name || ''}`
+        }
+        existingFolders={existingFolders}
+        isLoadingFolders={isLoadingFolders}
+        isSubmitting={saveModalTarget?.kind === 'current' && driveSaveStatus === 'saving'}
+        errorMessage={saveModalError}
+        initialFolderName={lastUsedFolder}
+        onConfirm={(folderName) => void handleConfirmSaveFolder(folderName)}
+        onClose={() => {
+          setSaveModalOpen(false);
+          setSaveModalTarget(null);
+        }}
+      />
+
+      {/* Dedicated A4 Portrait Print/PDF Report */}
+      <PrintableReport
+        data={predictionData}
+        caseCode={caseCode}
+        notes={notes}
+        operator={user}
+      />
+    </>
+  );
+}

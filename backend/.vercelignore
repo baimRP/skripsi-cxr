@@ -1,0 +1,24 @@
+# Heavy local model weight folders (downloaded lazily to /tmp from Hugging Face at runtime)
+weights/
+weights_onnx/
+*.pth
+*.onnx
+*.npz
+
+# Offline export / manifest build scripts (require PyTorch, not used at runtime)
+export_onnx.py
+build_drive_manifest.py
+
+# Local virtual environments, caches, and secrets
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+data/drive_cache/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
