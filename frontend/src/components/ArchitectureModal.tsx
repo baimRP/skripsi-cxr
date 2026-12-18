@@ -40,7 +40,7 @@ export function ArchitectureModal({ open, onClose, health }: ArchitectureModalPr
               id="spec-modal-title"
               className="text-base font-semibold tracking-[-0.02em] text-[#16242d] dark:text-[#edf3f5]"
             >
-              Spesifikasi Teknis 3 Arsitektur CNN (Bab III)
+              Spesifikasi Teknis 3 Arsitektur CNN
             </h2>
             <p className="mt-0.5 text-xs text-[#596870] dark:text-[#8fa3ad]">
               Ringkasan paradigma transfer learning, lapisan klasifikasi, target layer Grad-CAM, dan

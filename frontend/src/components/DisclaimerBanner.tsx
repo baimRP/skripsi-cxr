@@ -19,7 +19,7 @@ export function DisclaimerBanner() {
         </p>
       </div>
       <span className="caption-mono hidden shrink-0 text-[10px] uppercase text-[#7a6d55] dark:text-[#c8a86b]/80 xl:inline">
-        PROTOTIPE SKRIPSI · NON-DIAGNOSTIK
+        NON-DIAGNOSTIK
       </span>
     </div>
   );
