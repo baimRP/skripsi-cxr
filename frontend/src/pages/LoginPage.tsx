@@ -1,16 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import {
-  Activity,
-  AlertCircle,
-  Cpu,
-  HardDrive,
-  Loader2,
-  Lock,
-  Moon,
-  ShieldAlert,
-  Sun,
-} from 'lucide-react';
+import { AlertCircle, ArrowRight, HardDrive, Loader2, Lock, Moon, Sun } from 'lucide-react';
+import { BrandChevronMark } from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
 import { MODEL_SELECT_ORDER } from '../types';
 
@@ -64,192 +55,227 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-between px-4 py-6 sm:px-6">
-      {/* Top minimal utility bar */}
-      <div className="mx-auto flex w-full max-w-[1040px] items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F4C81] text-white">
-            <Activity className="h-4 w-4" strokeWidth={1.75} />
-          </div>
-          <span className="text-sm font-semibold tracking-tight text-[#0F172A] dark:text-[#F1F5F9]">
-            Workstation Penapisan CXR
-          </span>
-        </div>
-
-        <button
-          type="button"
-          onClick={toggleTheme}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#475569] transition-colors hover:border-slate-300 hover:bg-[#F8FAFC] hover:text-[#0F172A] dark:border-[#1E293B] dark:bg-[#0F172A] dark:text-teal-300 dark:hover:border-slate-600 dark:hover:bg-slate-800/80 dark:hover:text-teal-200"
-          aria-label="Ubah tema tampilan"
-        >
-          {theme === 'light' ? (
-            <Moon className="h-4 w-4" strokeWidth={1.75} />
-          ) : (
-            <Sun className="h-4 w-4" strokeWidth={1.75} />
-          )}
-        </button>
-      </div>
-
-      {/* Main 2-column Login Container */}
-      <div className="mx-auto my-8 grid w-full max-w-[1040px] grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_8px_30px_rgba(15,23,42,0.06)] dark:border-[#1E293B] dark:bg-[#0F172A] dark:shadow-none lg:grid-cols-[1.15fr_0.85fr]">
-        {/* Left Column: Clinical System Overview & 3 CNN Architectures */}
-        <section className="flex flex-col justify-between border-b border-slate-200/80 p-6 dark:border-[#1E293B] sm:p-8 lg:border-r lg:border-b-0">
-          <div>
-            <span className="inline-flex items-center rounded-md border border-[#0D9488]/30 bg-[#0D9488]/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#0D9488] dark:text-teal-300">
-              PURWARUPA PENELITIAN SKRIPSI · 3 KELAS CXR
+    <div className="flex min-h-screen flex-col justify-between bg-white text-[#1e2124] dark:bg-[#1e2124] dark:text-white">
+      {/* Top 64px Editorial Bar */}
+      <header className="border-b border-[#d4d4d4] bg-white dark:border-white/15 dark:bg-[#1e2124]">
+        <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-4 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <BrandChevronMark className="h-5 w-5" />
+            <span className="text-[15px] font-semibold tracking-[-0.02em] text-[#1e2124] dark:text-white">
+              Penapisan CXR
             </span>
-            <h1 className="mt-3 text-xl font-semibold tracking-tight text-[#0F172A] dark:text-[#F1F5F9] sm:text-2xl">
-              Sistem Penapisan Awal Citra Rontgen Dada (Normal, Pneumonia, Tuberkulosis)
-            </h1>
-            <p className="mt-2 text-xs leading-relaxed text-[#475569] dark:text-[#94A3B8] sm:text-sm">
-              Komparasi inferensi nyata dan audit peta aktivasi Grad-CAM dari 3 paradigma arsitektur
-              CNN berbasis <em>transfer learning</em> yang dilatih pada 4.401 citra radiografi
-              toraks frontal seimbang.
-            </p>
+          </div>
 
-            {/* 3 Architectures Summary */}
-            <div className="mt-6 space-y-2">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
-                Arsitektur CNN Terpasang
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-[4px] border border-[#aaaaaa] bg-white text-[#1e2124] transition-colors hover:bg-[#f7f7f7] dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:bg-white/10"
+            aria-label="Ubah tema tampilan"
+            title={theme === 'light' ? 'Aktifkan Mode Gelap' : 'Kembali ke Mode Terang'}
+          >
+            {theme === 'light' ? (
+              <Moon className="h-4 w-4" strokeWidth={1.75} />
+            ) : (
+              <Sun className="h-4 w-4" strokeWidth={1.75} />
+            )}
+          </button>
+        </div>
+      </header>
+
+      {/* Main 2-Column Editorial Container */}
+      <main className="mx-auto my-8 w-full max-w-[1200px] px-4 sm:px-6">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-start">
+          {/* Left Column: Atmospheric Manifesto + Decimal-Indexed CNN Spec List + Drive Privacy */}
+          <section className="space-y-6">
+            <div>
+              <div className="inline-flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-[#2b5945] dark:bg-[#5eb88e]" />
+                <span className="text-xs uppercase tracking-[-0.02em] text-[#1e2124] dark:text-white">
+                  PURWARUPA PENELITIAN SKRIPSI · 3 KELAS CXR
+                </span>
               </div>
-              <div className="divide-y divide-slate-200/80 rounded-xl border border-slate-200/80 bg-[#F8FAFC] dark:divide-[#1E293B] dark:border-[#1E293B] dark:bg-[#070B14]">
-                {MODEL_SELECT_ORDER.map((spec) => (
+
+              <h1 className="mt-4 text-3xl font-normal leading-[1.03] tracking-[-0.04em] text-[#aaaaaa] sm:text-4xl lg:text-[46px]">
+                Penapisan Awal Citra Rontgen Dada.
+              </h1>
+              <p className="mt-3 max-w-2xl text-base leading-[1.4] text-[#1e2124] dark:text-white sm:text-lg">
+                Komparasi inferensi nyata dan audit peta aktivasi Grad-CAM untuk{' '}
+                <strong>Normal</strong>, <strong>Pneumonia</strong>, dan{' '}
+                <strong>Tuberkulosis</strong> berbasis 4.401 citra toraks frontal seimbang.
+              </p>
+            </div>
+
+            {/* Decimal-Indexed CNN List (index-divider-row) */}
+            <div className="border-t border-[#aaaaaa] dark:border-white/25">
+              <div className="flex items-center justify-between border-b border-[#d4d4d4] py-2.5 dark:border-white/15">
+                <span className="caption-mono text-[10px] uppercase text-[#767676] dark:text-[#aaaaaa]">
+                  ARSITEKTUR CNN TERPASANG
+                </span>
+                <span className="caption-mono text-[10px] uppercase text-[#767676] dark:text-[#aaaaaa]">
+                  INDEKS &amp; TARGET LAYER
+                </span>
+              </div>
+
+              <div className="divide-y divide-[#d4d4d4] border-b border-[#aaaaaa] dark:divide-white/15 dark:border-white/25">
+                {MODEL_SELECT_ORDER.map((spec, idx) => (
                   <div
                     key={spec.key}
-                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-3 py-3.5"
                   >
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
-                        <Cpu
-                          className="h-3.5 w-3.5 shrink-0 text-[#0D9488] dark:text-teal-400"
-                          strokeWidth={1.75}
-                        />
-                        <span>{spec.displayName}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[15px] font-semibold text-[#1e2124] dark:text-white">
+                          {spec.displayName}
+                        </span>
                         {spec.isDefault && (
-                          <span className="rounded border border-[#0D9488]/30 bg-[#0D9488]/10 px-1.5 text-[10px] font-medium text-[#0D9488] dark:text-teal-300">
+                          <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#aaaaaa]/70 bg-[#f7f7f7] px-2 py-0.5 text-[10px] font-medium uppercase text-[#1e2124] dark:border-white/25 dark:bg-[#25292e] dark:text-white">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#2b5945] dark:bg-[#5eb88e]" />
                             Default
                           </span>
                         )}
                       </div>
-                      <div className="mt-0.5 text-[11px] text-[#475569] dark:text-[#94A3B8]">
-                        {spec.paradigm}
+                      <div className="mt-0.5 text-xs text-[#767676] dark:text-[#aaaaaa]">
+                        {spec.paradigm} · {spec.classifierHead}
                       </div>
                     </div>
-                    <div className="shrink-0 text-right font-mono text-[10px] text-[#475569] dark:text-[#94A3B8]">
-                      {spec.targetLayer}
+
+                    <div className="flex shrink-0 items-center gap-4">
+                      <span className="font-mono text-xs text-[#767676] dark:text-[#aaaaaa]">
+                        {spec.targetLayer}
+                      </span>
+                      <span className="w-9 text-right font-mono tabular-nums text-sm text-[#1e2124] dark:text-white">
+                        /0.{idx + 1}
+                      </span>
                     </div>
                   </div>
                 ))}
               </div>
             </div>
-          </div>
 
-          {/* Transparent Google Drive Privacy Note */}
-          <div className="mt-6 rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-4 dark:border-[#1E293B] dark:bg-[#070B14]">
-            <div className="flex items-start gap-2.5">
-              <HardDrive
-                className="mt-0.5 h-4 w-4 shrink-0 text-[#0F4C81] dark:text-teal-400"
-                strokeWidth={1.75}
-              />
-              <div className="text-xs leading-relaxed text-[#475569] dark:text-[#94A3B8]">
-                <div className="font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
-                  Penyimpanan Privat di Google Drive Pribadi Anda
+            {/* Flat Canvas-Soft Google Drive Ownership Block */}
+            <div className="rounded-[2px] border border-[#d4d4d4] bg-[#f7f7f7] p-4 dark:border-white/15 dark:bg-[#181a1e]">
+              <div className="flex items-start gap-3">
+                <HardDrive
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[#1e2124] dark:text-white"
+                  strokeWidth={1.75}
+                />
+                <div className="text-xs leading-relaxed text-[#767676] dark:text-[#aaaaaa]">
+                  <div className="font-semibold text-[#1e2124] dark:text-white">
+                    Penyimpanan Privat di Google Drive Pribadi Anda
+                  </div>
+                  <p className="mt-1">
+                    Setiap citra CXR asli nir-kompresi dan catatan histori analisis disimpan
+                    langsung ke folder pilihan Anda di{' '}
+                    <span className="font-mono text-[#1e2124] dark:text-white">Drive Saya</span>{' '}
+                    (izin terbatas <span className="font-mono">drive.file</span> — aplikasi tidak
+                    dapat membaca berkas pribadi lain di Drive Anda).
+                  </p>
                 </div>
-                <p className="mt-1">
-                  Setiap citra CXR asli dan catatan histori analisis Anda disimpan langsung ke folder
-                  pilihan Anda di <span className="font-mono text-[#0F172A] dark:text-[#F1F5F9]">Drive Saya</span>{' '}
-                  (izin terbatas{' '}
-                  <span className="font-mono">drive.file</span>—aplikasi tidak dapat membaca berkas
-                  pribadi lain di Drive Anda).
+              </div>
+            </div>
+          </section>
+
+          {/* Right Column: Editorial Google Sign-In Panel */}
+          <section className="rounded-[2px] border border-[#d4d4d4] bg-[#f7f7f7] p-6 dark:border-white/15 dark:bg-[#181a1e] sm:p-8">
+            <div className="space-y-5">
+              <div className="flex items-center justify-between border-b border-[#d4d4d4] pb-4 dark:border-white/15">
+                <div className="inline-flex h-10 w-10 items-center justify-center rounded-[4px] border border-[#aaaaaa] bg-white text-[#1e2124] dark:border-white/25 dark:bg-[#25292e] dark:text-white">
+                  <Lock className="h-4 w-4" strokeWidth={1.75} />
+                </div>
+                <span className="caption-mono text-[10px] uppercase text-[#767676] dark:text-[#aaaaaa]">
+                  AUTENTIKASI · OAUTH 2.0
+                </span>
+              </div>
+
+              <div>
+                <h2 className="text-xl font-normal tracking-[-0.02em] text-[#1e2124] dark:text-white">
+                  Masuk ke Workstation
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#767676] dark:text-[#aaaaaa]">
+                  Gunakan akun Google untuk mengakses ruang kerja analisis CXR, arsip histori
+                  pribadi, serta katalog 661 citra dataset uji bawaan.
                 </p>
               </div>
-            </div>
-          </div>
-        </section>
 
-        {/* Right Column: Google Sign-In Card */}
-        <section className="flex flex-col justify-center bg-[#F8FAFC]/70 p-6 dark:bg-[#070B14]/40 sm:p-8">
-          <div className="mx-auto w-full max-w-sm space-y-5">
-            <div>
-              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0F4C81] dark:border-[#1E293B] dark:bg-[#0F172A] dark:text-teal-400">
-                <Lock className="h-5 w-5" strokeWidth={1.75} />
-              </div>
-              <h2 className="mt-3 text-lg font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
-                Masuk ke Workstation
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-[#475569] dark:text-[#94A3B8]">
-                Gunakan akun Google untuk mengakses ruang kerja analisis CXR, arsip histori pribadi,
-                serta katalog 661 citra dataset uji bawaan.
-              </p>
-            </div>
-
-            {authError && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-xs text-[#991B1B] dark:border-rose-800/70 dark:bg-rose-950/60 dark:text-rose-200"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
-                <span>{authError}</span>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => void handleLoginClick()}
-              disabled={isAuthLoading}
-              className="inline-flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#0F172A] shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition-all duration-200 hover:border-[#0F4C81] hover:bg-[#F8FAFC] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:hover:border-teal-400 dark:hover:bg-slate-800/90"
-            >
-              {isAuthLoading ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin text-[#0F4C81] dark:text-teal-400" strokeWidth={1.75} />
-                  <span>Menghubungkan ke Akun Google...</span>
-                </>
-              ) : (
-                <>
-                  <GoogleLogoIcon />
-                  <span>Masuk dengan Akun Google</span>
-                </>
+              {authError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-[2px] border border-[#ff4136] bg-white px-3 py-2.5 text-xs text-[#ff4136] dark:bg-[#1e2124] dark:text-[#ff5c52]"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+                  <span>{authError}</span>
+                </div>
               )}
-            </button>
 
-            <div className="space-y-1.5 border-t border-slate-200/80 pt-4 text-[11px] leading-relaxed text-[#475569] dark:border-[#1E293B] dark:text-[#94A3B8]">
-              <div className="font-medium text-[#0F172A] dark:text-[#F1F5F9]">
-                Izin OAuth 2.0 yang Diminta:
+              <button
+                type="button"
+                onClick={() => void handleLoginClick()}
+                disabled={isAuthLoading}
+                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-[4px] border border-[#1e2124] bg-[#1e2124] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1e1f2b] active:bg-[#2c6415] disabled:cursor-not-allowed disabled:opacity-60 dark:border-white dark:bg-white dark:text-[#1e2124] dark:hover:bg-[#f7f7f7] dark:active:bg-[#2c6415] dark:active:text-white"
+              >
+                {isAuthLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+                    <span>Menghubungkan ke Akun Google...</span>
+                  </>
+                ) : (
+                  <>
+                    <GoogleLogoIcon />
+                    <span>Masuk dengan Akun Google</span>
+                  </>
+                )}
+              </button>
+
+              <div className="space-y-1.5 border-t border-[#d4d4d4] pt-4 text-[11px] leading-relaxed text-[#767676] dark:border-white/15 dark:text-[#aaaaaa]">
+                <div className="font-semibold text-[#1e2124] dark:text-white">
+                  Izin OAuth 2.0 yang Diminta:
+                </div>
+                <ul className="list-inside list-disc space-y-1">
+                  <li>Profil dasar (nama, email, foto profil) untuk identitas laporan PDF A4.</li>
+                  <li>
+                    <span className="font-mono text-[#1e2124] dark:text-white">drive.file</span>{' '}
+                    untuk menyimpan &amp; membuka arsip analisis di folder pilihan Anda.
+                  </li>
+                </ul>
               </div>
-              <ul className="list-inside list-disc space-y-0.5">
-                <li>Profil dasar (nama, email, foto profil) untuk identitas laporan PDF.</li>
-                <li>
-                  <span className="font-mono">drive.file</span> untuk menyimpan &amp; membuka arsip
-                  analisis di folder aplikasi.
-                </li>
-              </ul>
             </div>
-          </div>
-        </section>
-      </div>
-
-      {/* Footer Medical Disclaimer & Privacy Policy Link */}
-      <footer className="mx-auto w-full max-w-[1040px] space-y-2.5">
-        <div className="flex items-start gap-2 rounded-lg border border-slate-200/80 border-l-[3px] border-l-[#0F4C81] bg-white px-3.5 py-2 text-[11px] text-[#475569] dark:border-[#1E293B] dark:border-l-[#0D9488] dark:bg-[#0F172A] dark:text-[#94A3B8]">
-          <ShieldAlert
-            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0F4C81] dark:text-teal-400"
-            strokeWidth={1.75}
-          />
-          <p>
-            <strong className="text-[#0F172A] dark:text-[#F1F5F9]">Disclaimer Medis: </strong>
-            Purwarupa ini berfungsi sebagai alat bantu penapisan awal (<em>second opinion</em>)
-            untuk penelitian dan tidak menggantikan diagnosis klinis dokter spesialis radiologi.
-          </p>
+          </section>
         </div>
+      </main>
 
-        <div className="flex items-center justify-center gap-3 text-[11px] text-[#475569] dark:text-[#94A3B8]">
-          <span>Penapisan CXR 3 Kelas &amp; Grad-CAM</span>
-          <span aria-hidden="true">·</span>
+      {/* Rigid 50/50 Closing Band: Light Medical Disclaimer + Dark Privacy Link */}
+      <footer className="border-t border-[#d4d4d4] dark:border-white/15">
+        <div className="mx-auto grid max-w-[1200px] grid-cols-1 md:grid-cols-2">
+          <div className="flex items-start gap-2.5 bg-[#f7f7f7] px-6 py-5 text-xs leading-relaxed text-[#767676] dark:bg-[#181a1e] dark:text-[#aaaaaa]">
+            <span
+              aria-hidden="true"
+              className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#2b5945] dark:bg-[#5eb88e]"
+            />
+            <p>
+              <strong className="font-semibold text-[#1e2124] dark:text-white">
+                Disclaimer Medis:{' '}
+              </strong>
+              Purwarupa ini berfungsi sebagai alat bantu penapisan awal (<em>second opinion</em>)
+              untuk penelitian dan tidak menggantikan diagnosis klinis dokter spesialis radiologi.
+            </p>
+          </div>
+
           <Link
             to="/privacy"
-            className="font-medium text-[#0F4C81] underline-offset-2 transition-colors hover:text-[#0D9488] hover:underline dark:text-teal-300 dark:hover:text-teal-200"
+            className="group flex items-center justify-between bg-[#1e2124] px-6 py-5 text-white transition-colors hover:bg-[#1e1f2b] dark:bg-white dark:text-[#1e2124] dark:hover:bg-[#f7f7f7]"
           >
-            Kebijakan Privasi
+            <div>
+              <div className="caption-mono text-[10px] uppercase text-[#aaaaaa] dark:text-[#767676]">
+                TRANSPARANSI &amp; IZIN DRIVE
+              </div>
+              <div className="mt-0.5 text-lg font-normal tracking-[-0.01em]">
+                Kebijakan Privasi
+              </div>
+            </div>
+            <ArrowRight
+              className="h-5 w-5 transition-transform group-hover:translate-x-1"
+              strokeWidth={1.75}
+            />
           </Link>
         </div>
       </footer>

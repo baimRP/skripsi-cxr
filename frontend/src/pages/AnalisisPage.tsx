@@ -13,6 +13,7 @@ import {
 } from '../components/InputPanel';
 import { useAppLayoutContext } from '../components/Layout';
 import { PrintableReport } from '../components/PrintableReport';
+import type { ViewerImageNavigation } from '../components/RadiologyViewer';
 import {
   ResultsPanel,
   type DriveSaveStatus,
@@ -169,6 +170,8 @@ export function AnalisisPage() {
     type: 'success' | 'error';
     message: string;
     isAuthExpired?: boolean;
+    folderId?: string | null;
+    folderName?: string | null;
   } | null>(null);
 
   const previewUrlRef = useRef<string | null>(null);
@@ -235,6 +238,8 @@ export function AnalisisPage() {
       remoteDriveId?: string | null;
       sourceDriveFileId?: string | null;
       groundTruth?: CXRClass | null;
+      savedFolderName?: string | null;
+      savedFolderId?: string | null;
     }): SessionHistoryItem => {
       const {
         response,
@@ -247,6 +252,8 @@ export function AnalisisPage() {
         remoteDriveId = null,
         sourceDriveFileId = null,
         groundTruth = null,
+        savedFolderName = null,
+        savedFolderId = null,
       } = params;
 
       const newEntryId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -274,6 +281,8 @@ export function AnalisisPage() {
         remoteDriveId,
         sourceDriveFileId,
         groundTruth,
+        savedFolderName,
+        savedFolderId,
       };
 
       const nextList = addSessionHistoryItem(entry);
@@ -370,6 +379,7 @@ export function AnalisisPage() {
           const next = updateSessionHistoryItem(activeHistoryId, {
             driveSaveStatus: 'saved',
             savedFolderName: resolvedFolder,
+            savedFolderId: saved.driveFolderId ?? null,
             caseCode: saveCaseCode.trim() || saved.caseCode,
             notes: saveNotes,
           });
@@ -386,6 +396,8 @@ export function AnalisisPage() {
           if (activeHistoryId) {
             const next = updateSessionHistoryItem(activeHistoryId, {
               driveSaveStatus: 'already_in_drive',
+              savedFolderName: err.existingItem.folderName ?? null,
+              savedFolderId: err.existingItem.driveFolderId ?? null,
             });
             setSessionHistory([...next]);
           }
@@ -567,6 +579,8 @@ export function AnalisisPage() {
             remoteDriveId: navState.driveFileId,
             sourceDriveFileId: navState.driveFileId,
             groundTruth: navState.groundTruth ?? null,
+            savedFolderName: navState.savedFolderName ?? null,
+            savedFolderId: navState.savedFolderId ?? null,
           });
           setActiveHistoryId(entry.id);
         }
@@ -665,6 +679,8 @@ export function AnalisisPage() {
           remoteDriveId: null,
           sourceDriveFileId: navState.sourceDriveFileId ?? null,
           groundTruth: navState.groundTruth ?? null,
+          savedFolderName: navState.savedFolderName ?? null,
+          savedFolderId: navState.savedFolderId ?? null,
         });
         setActiveHistoryId(entry.id);
       } catch (err) {
@@ -985,7 +1001,10 @@ export function AnalisisPage() {
     const pendingItems = uploadQueue.filter((q) => q.status === 'pending');
     const itemsToRun = pendingItems.length > 0 ? pendingItems : uploadQueue;
     const isBatch = itemsToRun.length > 1;
-    const baseCode = caseCode.trim() || generateDefaultCaseCode();
+    const rawBaseCode = caseCode.trim() || generateDefaultCaseCode();
+    const baseCode = isBatch
+      ? rawBaseCode.replace(/^(CXR-\d{8}-\d{3})(?:-\d{2,3})+$/i, '$1')
+      : rawBaseCode;
     const padDigits = itemsToRun.length >= 100 ? 3 : 2;
 
     const runId = ++activeRunIdRef.current;
@@ -1201,7 +1220,11 @@ export function AnalisisPage() {
     item: SessionHistoryItem,
     folderName: string,
     tokenToUse: string
-  ): Promise<{ outcome: 'saved' | 'duplicate'; resolvedFolder: string }> => {
+  ): Promise<{
+    outcome: 'saved' | 'duplicate';
+    resolvedFolder: string;
+    resolvedFolderId: string | null;
+  }> => {
     let fileToUpload: File | null = item.originalFile ?? null;
     if (!fileToUpload && item.remoteDriveId) {
       const cached = getCachedDriveImage('default-dataset', item.remoteDriveId);
@@ -1234,6 +1257,7 @@ export function AnalisisPage() {
 
       setCachedDriveImage('user-drive', saved.driveFileId, fileToUpload);
       const resolvedFolder = saved.folderName || folderName;
+      const resolvedFolderId = saved.driveFolderId ?? null;
       setLastUsedFolder(resolvedFolder);
       saveLastFolderName(resolvedFolder);
       setExistingFolders((prev) =>
@@ -1245,6 +1269,7 @@ export function AnalisisPage() {
       const nextList = updateSessionHistoryItem(item.id, {
         driveSaveStatus: 'saved',
         savedFolderName: resolvedFolder,
+        savedFolderId: resolvedFolderId,
       });
       setSessionHistory([...nextList]);
       if (activeHistoryId === item.id) {
@@ -1253,17 +1278,25 @@ export function AnalisisPage() {
         setDriveSaveAuthExpired(false);
       }
 
-      return { outcome: 'saved', resolvedFolder };
+      return { outcome: 'saved', resolvedFolder, resolvedFolderId };
     } catch (err) {
       if (err instanceof DriveDuplicateEntryError) {
+        const existingFolderName = err.existingItem.folderName || folderName;
+        const existingFolderId = err.existingItem.driveFolderId ?? null;
         const nextList = updateSessionHistoryItem(item.id, {
           driveSaveStatus: 'already_in_drive',
+          savedFolderName: existingFolderName,
+          savedFolderId: existingFolderId,
         });
         setSessionHistory([...nextList]);
         if (activeHistoryId === item.id) {
           setDriveSaveStatus('already_in_drive');
         }
-        return { outcome: 'duplicate', resolvedFolder: folderName };
+        return {
+          outcome: 'duplicate',
+          resolvedFolder: existingFolderName,
+          resolvedFolderId: existingFolderId,
+        };
       }
       throw err;
     }
@@ -1310,7 +1343,7 @@ export function AnalisisPage() {
       setSavingSessionItemId(targetItem.id);
       setSessionDriveNotice(null);
       try {
-        const { outcome, resolvedFolder } = await uploadSingleSessionEntryToDrive(
+        const { outcome, resolvedFolder, resolvedFolderId } = await uploadSingleSessionEntryToDrive(
           targetItem,
           folderName,
           tokenToUse
@@ -1321,6 +1354,8 @@ export function AnalisisPage() {
             outcome === 'saved'
               ? `${targetItem.caseCode || targetItem.filename} berhasil disimpan ke Drive Saya / ${resolvedFolder}.`
               : `${targetItem.caseCode || targetItem.filename} sudah tersimpan di Google Drive sebelumnya.`,
+          folderId: resolvedFolderId,
+          folderName: resolvedFolder,
         });
       } catch (err) {
         if (err instanceof DriveAuthExpiredError) {
@@ -1348,6 +1383,7 @@ export function AnalisisPage() {
       let duplicateCount = 0;
       let failedCount = 0;
       let resolvedFolderFinal = folderName;
+      let resolvedFolderIdFinal: string | null = null;
       let authExpiredMsg: string | null = null;
 
       for (let i = 0; i < queueToSave.length; i++) {
@@ -1360,12 +1396,12 @@ export function AnalisisPage() {
         });
 
         try {
-          const { outcome, resolvedFolder } = await uploadSingleSessionEntryToDrive(
-            item,
-            folderName,
-            tokenToUse
-          );
+          const { outcome, resolvedFolder, resolvedFolderId } =
+            await uploadSingleSessionEntryToDrive(item, folderName, tokenToUse);
           resolvedFolderFinal = resolvedFolder;
+          if (resolvedFolderId) {
+            resolvedFolderIdFinal = resolvedFolderId;
+          }
           if (outcome === 'saved') savedCount += 1;
           else duplicateCount += 1;
         } catch (err) {
@@ -1409,6 +1445,8 @@ export function AnalisisPage() {
         setSessionDriveNotice({
           type: failedCount > 0 ? 'error' : 'success',
           message: summaryParts.join(' '),
+          folderId: resolvedFolderIdFinal,
+          folderName: resolvedFolderFinal,
         });
       }
     }
@@ -1496,9 +1534,60 @@ export function AnalisisPage() {
     setActiveHistoryId(null);
   };
 
+  // Build quick < > image navigation for Audit Visual Grad-CAM Interaktif:
+  // Prefer completed uploadQueue items in natural 01..N order when active result belongs to the queue;
+  // otherwise cycle across all analyzed items in the current session (oldest -> newest).
+  const completedQueueEntries: SessionHistoryItem[] = uploadQueue
+    .map((q) =>
+      q.sessionEntryId ? sessionHistory.find((s) => s.id === q.sessionEntryId) : undefined
+    )
+    .filter((entry): entry is SessionHistoryItem => Boolean(entry));
+
+  const useQueueOrder =
+    completedQueueEntries.length > 1 &&
+    activeHistoryId !== null &&
+    completedQueueEntries.some((entry) => entry.id === activeHistoryId);
+
+  const navigableSessionEntries: SessionHistoryItem[] = useQueueOrder
+    ? completedQueueEntries
+    : [...sessionHistory].reverse();
+
+  const activeNavIndex =
+    activeHistoryId !== null
+      ? navigableSessionEntries.findIndex((entry) => entry.id === activeHistoryId)
+      : -1;
+
+  const imageNavigation: ViewerImageNavigation | undefined =
+    navigableSessionEntries.length > 1 && activeNavIndex >= 0 && !isSubmitting
+      ? {
+          currentIndex: activeNavIndex,
+          total: navigableSessionEntries.length,
+          currentLabel: navigableSessionEntries[activeNavIndex].filename,
+          currentCaseCode: navigableSessionEntries[activeNavIndex].caseCode,
+          prevLabel:
+            navigableSessionEntries[
+              (activeNavIndex - 1 + navigableSessionEntries.length) %
+                navigableSessionEntries.length
+            ].filename,
+          nextLabel:
+            navigableSessionEntries[(activeNavIndex + 1) % navigableSessionEntries.length]
+              .filename,
+          onPrev: () => {
+            const prevIdx =
+              (activeNavIndex - 1 + navigableSessionEntries.length) %
+              navigableSessionEntries.length;
+            handleSelectHistoryItem(navigableSessionEntries[prevIdx]);
+          },
+          onNext: () => {
+            const nextIdx = (activeNavIndex + 1) % navigableSessionEntries.length;
+            handleSelectHistoryItem(navigableSessionEntries[nextIdx]);
+          },
+        }
+      : undefined;
+
   return (
     <>
-      <div className="print:hidden grid grid-cols-1 items-start gap-4 lg:grid-cols-[364px_minmax(0,1fr)]">
+      <div className="print:hidden grid grid-cols-1 gap-4 lg:grid-cols-[364px_minmax(0,1fr)] lg:items-stretch">
         <InputPanel
           selectedFile={selectedFile}
           previewUrl={previewUrl}
@@ -1532,25 +1621,28 @@ export function AnalisisPage() {
           onOpenSessionHistory={() => setHistoryModalOpen(true)}
         />
 
-        <div className="min-w-0 space-y-3">
+        <div className="min-w-0 flex flex-col gap-3">
           {batchNotice && (
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-2.5 text-xs text-[#065F46] dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-200"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#2b5945]/50 bg-[#f7f7f7] px-4 py-2.5 text-xs text-[#1e2124] dark:border-[#4c9674]/55 dark:bg-[#25292e] dark:text-white"
             >
-              <span>{batchNotice}</span>
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-[#2b5945] dark:bg-[#5eb88e]" />
+                <span>{batchNotice}</span>
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setHistoryModalOpen(true)}
-                  className="rounded-md border border-current/30 bg-white/80 px-2.5 py-1 text-[11px] font-medium transition-colors hover:bg-white dark:bg-black/25 dark:hover:bg-black/45"
+                  className="rounded-[4px] border border-[#aaaaaa] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1e2124] transition-colors hover:bg-[#f7f7f7] dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:bg-white/10"
                 >
                   Lihat Riwayat Sesi ({sessionHistory.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setBatchNotice(null)}
-                  className="rounded px-1.5 py-0.5 text-[11px] opacity-80 transition-colors hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
+                  className="rounded-[4px] px-2 py-1 text-[11px] text-[#767676] transition-colors hover:bg-white hover:text-[#1e2124] dark:text-[#aaaaaa] dark:hover:bg-white/10 dark:hover:text-white"
                 >
                   Tutup
                 </button>
@@ -1580,6 +1672,7 @@ export function AnalisisPage() {
             }
             onRenewAndSaveToDrive={() => void handleRenewAndSaveToDrive()}
             onRetryInspect={lastInspectRequest ? handleRetryInspect : undefined}
+            imageNavigation={imageNavigation}
           />
         </div>
       </div>

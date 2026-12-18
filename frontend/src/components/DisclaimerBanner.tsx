@@ -1,21 +1,26 @@
-import { ShieldAlert } from 'lucide-react';
-
 export function DisclaimerBanner() {
   return (
     <div
       role="note"
       aria-label="Disclaimer Medis"
-      className="flex items-start gap-2 rounded-lg border border-slate-200/90 border-l-[3px] border-l-[#0F4C81] bg-white px-3 py-1.5 text-[11px] leading-snug text-[#475569] shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-[#1E293B] dark:border-l-[#0D9488] dark:bg-[#0F172A] dark:text-[#94A3B8] lg:items-center"
+      className="flex items-start justify-between gap-3 rounded-[2px] border-y border-[#d4d4d4] bg-[#f7f7f7] px-3.5 py-2 text-[11px] leading-snug text-[#767676] dark:border-white/15 dark:bg-[#181a1e] dark:text-[#aaaaaa] lg:items-center"
     >
-      <ShieldAlert
-        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0F4C81] dark:text-teal-400 lg:mt-0"
-        strokeWidth={1.75}
-      />
-      <p className="lg:truncate">
-        <span className="font-semibold text-[#0F172A] dark:text-[#F1F5F9]">Disclaimer Medis: </span>
-        Sistem ini hanya alat bantu penapisan awal (<em>second opinion</em>) penelitian dan tidak
-        menggantikan diagnosis klinis dokter spesialis radiologi.
-      </p>
+      <div className="flex items-start gap-2 lg:items-center">
+        <span
+          aria-hidden="true"
+          className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#2b5945] dark:bg-[#5eb88e] lg:mt-0"
+        />
+        <p className="lg:truncate">
+          <span className="caption-mono mr-2 text-[10px] font-semibold uppercase text-[#1e2124] dark:text-white">
+            DISCLAIMER MEDIS
+          </span>
+          Sistem ini hanya alat bantu penapisan awal (<em>second opinion</em>) penelitian dan tidak
+          menggantikan diagnosis klinis dokter spesialis radiologi.
+        </p>
+      </div>
+      <span className="caption-mono hidden shrink-0 text-[10px] uppercase text-[#aaaaaa] dark:text-[#767676] xl:inline">
+        PROTOTIPE SKRIPSI · NON-DIAGNOSTIK
+      </span>
     </div>
   );
 }

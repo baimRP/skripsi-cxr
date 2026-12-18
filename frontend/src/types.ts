@@ -143,6 +143,7 @@ export interface SessionHistoryItem {
   sourceDriveFileId?: string | null;
   groundTruth?: CXRClass | null;
   savedFolderName?: string | null;
+  savedFolderId?: string | null;
 }
 
 export interface DriveHistoryItem {
@@ -216,6 +217,8 @@ export interface InspectNavigationState {
   driveFileId: string;
   sourceDriveFileId?: string | null;
   alreadySavedInDrive?: boolean;
+  savedFolderName?: string | null;
+  savedFolderId?: string | null;
   filename: string;
   caseCode: string;
   notes?: string;
@@ -300,27 +303,27 @@ export const CLASS_STYLE_MAP: Record<
   }
 > = {
   Normal: {
-    bg: 'bg-[#ECFDF5] dark:bg-emerald-950/60',
-    text: 'text-[#065F46] dark:text-emerald-300',
-    border: 'border-[#A7F3D0] dark:border-emerald-800/70',
-    borderLeft: 'border-l-[#059669] dark:border-l-emerald-500',
-    barColor: 'bg-[#059669] dark:bg-emerald-500',
-    dotColor: 'bg-[#059669] dark:bg-emerald-400',
+    bg: 'bg-[#f7f7f7] dark:bg-[#25292e]',
+    text: 'text-[#1e2124] dark:text-white',
+    border: 'border-[#2b5945]/50 dark:border-[#4c9674]/60',
+    borderLeft: 'border-l-[#2b5945] dark:border-l-[#4c9674]',
+    barColor: 'bg-[#2b5945] dark:bg-[#4c9674]',
+    dotColor: 'bg-[#2b5945] dark:bg-[#5eb88e]',
   },
   Pneumonia: {
-    bg: 'bg-[#FFFBEB] dark:bg-amber-950/60',
-    text: 'text-[#92400E] dark:text-amber-300',
-    border: 'border-[#FDE68A] dark:border-amber-800/70',
-    borderLeft: 'border-l-[#D97706] dark:border-l-amber-500',
-    barColor: 'bg-[#D97706] dark:bg-amber-500',
-    dotColor: 'bg-[#D97706] dark:bg-amber-400',
+    bg: 'bg-[#f7f7f7] dark:bg-[#25292e]',
+    text: 'text-[#1e2124] dark:text-white',
+    border: 'border-[#9a6700]/50 dark:border-[#d99b26]/60',
+    borderLeft: 'border-l-[#9a6700] dark:border-l-[#d99b26]',
+    barColor: 'bg-[#9a6700] dark:bg-[#d99b26]',
+    dotColor: 'bg-[#b4690e] dark:bg-[#e8ad38]',
   },
   Tuberkulosis: {
-    bg: 'bg-[#FEF2F2] dark:bg-rose-950/60',
-    text: 'text-[#991B1B] dark:text-rose-300',
-    border: 'border-[#FECACA] dark:border-rose-800/70',
-    borderLeft: 'border-l-[#DC2626] dark:border-l-rose-500',
-    barColor: 'bg-[#DC2626] dark:bg-rose-500',
-    dotColor: 'bg-[#DC2626] dark:bg-rose-400',
+    bg: 'bg-[#f7f7f7] dark:bg-[#25292e]',
+    text: 'text-[#1e2124] dark:text-white',
+    border: 'border-[#ff4136]/55 dark:border-[#ff4136]/65',
+    borderLeft: 'border-l-[#ff4136] dark:border-l-[#ff4136]',
+    barColor: 'bg-[#d93025] dark:bg-[#ff4136]',
+    dotColor: 'bg-[#ff4136] dark:bg-[#ff5c52]',
   },
 };

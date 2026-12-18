@@ -34,26 +34,27 @@ export function TradeOffPanel({ results }: TradeOffPanelProps) {
   const byMemory = [...results].sort((a, b) => a.model_size_mb - b.model_size_mb);
 
   return (
-    <div className="mb-5 overflow-hidden rounded-lg border border-slate-200/80 bg-[#F8FAFC] dark:border-[#1E293B] dark:bg-[#070B14]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-3.5 py-2 dark:border-[#1E293B]">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#0F172A] dark:text-[#F1F5F9]">
-          Visualisasi Trade-Off Efisiensi Komputasi
+    <div className="mb-5 overflow-hidden rounded-[2px] border border-[#d4d4d4] bg-[#f7f7f7] dark:border-white/15 dark:bg-[#181a1e]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d4d4d4] px-3.5 py-2.5 dark:border-white/15">
+        <span className="caption-mono flex items-center gap-1.5 text-[10px] font-semibold uppercase text-[#1e2124] dark:text-white">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#2b5945] dark:bg-[#5eb88e]" />
+          <span>TRADE-OFF EFISIENSI KOMPUTASI</span>
         </span>
-        <span className="whitespace-nowrap font-mono tabular-nums text-[10px] text-[#0D9488] dark:text-teal-300">
+        <span className="whitespace-nowrap font-mono tabular-nums text-[11px] text-[#767676] dark:text-[#aaaaaa]">
           {fastestModel.model_name} {formatDecimalId(speedupRatio, 1)}× lebih cepat ·{' '}
           {formatDecimalId(sizeRatio, 1)}× lebih ringan dari {heaviestModel.model_name}
         </span>
       </div>
 
-      <div className="grid grid-cols-1 divide-y divide-slate-200/80 dark:divide-[#1E293B] md:grid-cols-2 md:divide-x md:divide-y-0">
+      <div className="grid grid-cols-1 divide-y divide-[#d4d4d4] dark:divide-white/15 md:grid-cols-2 md:divide-x md:divide-y-0">
         {/* Column 1: Inference Speed (ms) */}
         <div className="p-3.5">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
-              <Clock className="h-3.5 w-3.5 text-[#0D9488] dark:text-teal-400" strokeWidth={1.75} />
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1e2124] dark:text-white">
+              <Clock className="h-3.5 w-3.5 text-[#767676] dark:text-[#aaaaaa]" strokeWidth={1.75} />
               <span>Kecepatan Inferensi (ms)</span>
             </div>
-            <span className="whitespace-nowrap text-[10px] text-[#475569] dark:text-[#94A3B8]">
+            <span className="whitespace-nowrap text-[10px] text-[#767676] dark:text-[#aaaaaa]">
               Lebih rendah lebih cepat
             </span>
           </div>
@@ -69,14 +70,15 @@ export function TradeOffPanel({ results }: TradeOffPanelProps) {
                       <span
                         className={`truncate ${
                           isFastest
-                            ? 'font-semibold text-[#0F172A] dark:text-[#F1F5F9]'
-                            : 'text-[#475569] dark:text-[#94A3B8]'
+                            ? 'font-semibold text-[#1e2124] dark:text-white'
+                            : 'text-[#767676] dark:text-[#aaaaaa]'
                         }`}
                       >
                         {item.model_name}
                       </span>
                       {isFastest && (
-                        <span className="shrink-0 whitespace-nowrap rounded border border-[#0D9488]/30 bg-[#0D9488]/10 px-1.5 py-0.2 text-[10px] font-semibold text-[#0D9488] dark:text-teal-300">
+                        <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#aaaaaa]/70 bg-white px-1.5 py-0.2 text-[10px] font-semibold text-[#1e2124] dark:border-white/25 dark:bg-[#25292e] dark:text-white">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#2b5945] dark:bg-[#5eb88e]" />
                           Tercepat
                         </span>
                       )}
@@ -84,19 +86,19 @@ export function TradeOffPanel({ results }: TradeOffPanelProps) {
                     <span
                       className={`shrink-0 whitespace-nowrap font-mono tabular-nums ${
                         isFastest
-                          ? 'font-semibold text-[#0D9488] dark:text-teal-300'
-                          : 'text-[#0F172A] dark:text-[#F1F5F9]'
+                          ? 'font-semibold text-[#1e2124] dark:text-white'
+                          : 'text-[#767676] dark:text-[#aaaaaa]'
                       }`}
                     >
                       {formatDecimalId(item.latency_ms, 2)} ms
                     </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                  <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#e5e5e5] dark:bg-white/10">
                     <div
-                      className={`h-full rounded-full transition-all duration-500 ease-out ${
+                      className={`h-full transition-all duration-500 ease-out ${
                         isFastest
-                          ? 'bg-[#0D9488] dark:bg-teal-400'
-                          : 'bg-slate-400 dark:bg-slate-600'
+                          ? 'bg-[#1e2124] dark:bg-white'
+                          : 'bg-[#aaaaaa] dark:bg-white/30'
                       }`}
                       style={{ width: `${widthPct}%` }}
                     />
@@ -110,14 +112,14 @@ export function TradeOffPanel({ results }: TradeOffPanelProps) {
         {/* Column 2: Memory Footprint (MB) & Parameters */}
         <div className="p-3.5">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1e2124] dark:text-white">
               <HardDrive
-                className="h-3.5 w-3.5 text-[#0F4C81] dark:text-teal-400"
+                className="h-3.5 w-3.5 text-[#767676] dark:text-[#aaaaaa]"
                 strokeWidth={1.75}
               />
               <span>Bobot Memori (MB) &amp; Parameter</span>
             </div>
-            <span className="whitespace-nowrap text-[10px] text-[#475569] dark:text-[#94A3B8]">
+            <span className="whitespace-nowrap text-[10px] text-[#767676] dark:text-[#aaaaaa]">
               Skala proporsional
             </span>
           </div>
@@ -133,37 +135,34 @@ export function TradeOffPanel({ results }: TradeOffPanelProps) {
                       <span
                         className={`truncate ${
                           isLightest
-                            ? 'font-semibold text-[#0F172A] dark:text-[#F1F5F9]'
-                            : 'text-[#475569] dark:text-[#94A3B8]'
+                            ? 'font-semibold text-[#1e2124] dark:text-white'
+                            : 'text-[#767676] dark:text-[#aaaaaa]'
                         }`}
                       >
                         {item.model_name}
                       </span>
                       {isLightest && (
-                        <span className="shrink-0 whitespace-nowrap rounded border border-[#0F4C81]/25 bg-[#0F4C81]/10 px-1.5 py-0.2 text-[10px] font-semibold text-[#0F4C81] dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300">
+                        <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#aaaaaa]/70 bg-white px-1.5 py-0.2 text-[10px] font-semibold text-[#1e2124] dark:border-white/25 dark:bg-[#25292e] dark:text-white">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#2b5945] dark:bg-[#5eb88e]" />
                           Paling Ringan
                         </span>
                       )}
                     </div>
-                    <span className="shrink-0 whitespace-nowrap font-mono tabular-nums text-[11px] text-[#0F172A] dark:text-[#F1F5F9]">
-                      <strong
-                        className={
-                          isLightest ? 'text-[#0F4C81] dark:text-sky-300' : 'font-semibold'
-                        }
-                      >
+                    <span className="shrink-0 whitespace-nowrap font-mono tabular-nums text-[11px] text-[#1e2124] dark:text-white">
+                      <strong className="font-semibold">
                         {formatDecimalId(item.model_size_mb, 2)} MB
                       </strong>
-                      <span className="ml-1.5 text-[#475569] dark:text-[#94A3B8]">
+                      <span className="ml-1.5 text-[#767676] dark:text-[#aaaaaa]">
                         ({formatDecimalId(item.num_parameters_millions, 2)}M)
                       </span>
                     </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                  <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#e5e5e5] dark:bg-white/10">
                     <div
-                      className={`h-full rounded-full transition-all duration-500 ease-out ${
+                      className={`h-full transition-all duration-500 ease-out ${
                         isLightest
-                          ? 'bg-[#0F4C81] dark:bg-sky-400'
-                          : 'bg-slate-400 dark:bg-slate-600'
+                          ? 'bg-[#1e2124] dark:bg-white'
+                          : 'bg-[#aaaaaa] dark:bg-white/30'
                       }`}
                       style={{ width: `${widthPct}%` }}
                     />

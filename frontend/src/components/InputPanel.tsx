@@ -150,16 +150,17 @@ export function InputPanel({
     !isLoadingRemoteImage;
 
   return (
-    <aside className="print:hidden lg:sticky lg:top-[68px]">
-      <div className="divide-y divide-slate-200/80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:divide-[#1E293B] dark:border-[#1E293B] dark:bg-[#0F172A] dark:shadow-none">
-        {/* Section 1: Unggah Citra CXR (Mendukung Multi-File Antrian) */}
+    <aside className="print:hidden lg:sticky lg:top-[80px] lg:self-start">
+      <div className="divide-y divide-[#d4d4d4] overflow-hidden rounded-[2px] border border-[#d4d4d4] bg-[#f7f7f7] dark:divide-white/15 dark:border-white/15 dark:bg-[#181a1e]">
+        {/* Section /0.1: Unggah Citra CXR */}
         <section className="p-3.5">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
-              1. Citra Rontgen Dada
+            <h2 className="caption-mono flex items-center gap-1.5 text-[10px] font-semibold uppercase text-[#1e2124] dark:text-white">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#2b5945] dark:bg-[#5eb88e]" />
+              <span>/0.1 CITRA RONTGEN DADA</span>
             </h2>
-            <span className="shrink-0 whitespace-nowrap font-mono text-[10px] text-[#475569] dark:text-[#94A3B8]">
-              PNG / JPG · Maks 15 MB/file
+            <span className="caption-mono shrink-0 whitespace-nowrap text-[10px] text-[#767676] dark:text-[#aaaaaa]">
+              PNG / JPG · MAKS 15 MB
             </span>
           </div>
 
@@ -174,17 +175,19 @@ export function InputPanel({
           />
 
           {isLoadingRemoteImage ? (
-            <div className="flex h-40 flex-col items-center justify-center rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 text-center text-xs text-[#475569] dark:border-[#1E293B] dark:bg-[#070B14] dark:text-[#94A3B8]">
-              <Loader2 className="h-5 w-5 animate-spin text-[#0D9488]" strokeWidth={1.75} />
+            <div className="flex h-36 flex-col items-center justify-center rounded-[4px] border border-[#d4d4d4] bg-white px-3 text-center text-xs text-[#767676] dark:border-white/15 dark:bg-[#1e2124] dark:text-[#aaaaaa]">
+              <Loader2 className="h-5 w-5 animate-spin text-[#1e2124] dark:text-white" strokeWidth={1.75} />
               <span className="mt-2 font-medium">Mengunduh citra asli dari Google Drive...</span>
             </div>
           ) : remoteImageError && !previewUrl ? (
-            <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3.5 text-xs text-[#991B1B] dark:border-rose-800/70 dark:bg-rose-950/60 dark:text-rose-200">
+            <div className="rounded-[2px] border border-[#ff4136]/60 bg-white p-3.5 text-xs text-[#1e2124] dark:bg-[#1e2124] dark:text-white">
               <div className="flex items-start gap-2">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#ff4136]" strokeWidth={1.75} />
                 <div className="space-y-1">
                   <div className="font-semibold">Gagal Memuat Citra Asli</div>
-                  <p className="leading-relaxed opacity-90">{remoteImageError.message}</p>
+                  <p className="leading-relaxed text-[#767676] dark:text-[#aaaaaa]">
+                    {remoteImageError.message}
+                  </p>
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -192,7 +195,7 @@ export function InputPanel({
                   <button
                     type="button"
                     onClick={onRenewGoogleSession}
-                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md bg-[#0F4C81] px-3 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#0B3A63]"
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[4px] bg-[#1e2124] px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#1e1f2b] active:bg-[#2c6415] dark:bg-white dark:text-[#1e2124]"
                   >
                     <KeyRound className="h-3.5 w-3.5" strokeWidth={1.75} />
                     <span>Perbarui Sesi Google</span>
@@ -202,7 +205,7 @@ export function InputPanel({
                   <button
                     type="button"
                     onClick={onRetryRemoteInspect}
-                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-current/30 bg-white/80 px-3 py-1 text-[11px] font-medium transition-colors hover:bg-white dark:bg-black/25 dark:hover:bg-black/45"
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[4px] border border-[#aaaaaa] bg-white px-3 py-1 text-[11px] font-medium text-[#1e2124] transition-colors hover:bg-[#f7f7f7] dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:bg-white/10"
                   >
                     <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />
                     <span>Coba Ulang</span>
@@ -211,7 +214,7 @@ export function InputPanel({
                 <button
                   type="button"
                   onClick={handleOpenPicker}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-[#0F172A] transition-colors hover:bg-[#F8FAFC] dark:border-slate-700 dark:bg-[#0F172A] dark:text-[#F1F5F9] dark:hover:border-slate-500 dark:hover:bg-slate-800"
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[4px] border border-[#aaaaaa] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1e2124] transition-colors hover:bg-[#f7f7f7] dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:bg-white/10"
                 >
                   <span>Unggah Manual</span>
                 </button>
@@ -231,36 +234,34 @@ export function InputPanel({
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
-              className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed px-3 py-4 text-center transition-all duration-200 ${
+              className={`flex cursor-pointer flex-col items-center justify-center rounded-[4px] border border-dashed px-3 py-4 text-center transition-colors ${
                 isDragging
-                  ? 'border-[#0D9488] bg-[#CCFBF1]/30 dark:border-teal-400 dark:bg-teal-950/30'
-                  : 'border-slate-300 bg-[#F8FAFC] hover:border-[#0D9488] hover:bg-slate-100/70 dark:border-slate-700 dark:bg-[#070B14] dark:hover:border-teal-400 dark:hover:bg-slate-800/50'
+                  ? 'border-[#2b5945] bg-[#2b5945]/5 dark:border-white dark:bg-white/10'
+                  : 'border-[#aaaaaa] bg-white hover:border-[#1e2124] dark:border-white/25 dark:bg-[#1e2124] dark:hover:border-white/60'
               }`}
             >
-              <div className="mb-1.5 flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#0F4C81] dark:border-[#1E293B] dark:bg-[#0F172A] dark:text-teal-400">
+              <div className="mb-1.5 flex h-8 w-8 items-center justify-center rounded-[4px] border border-[#d4d4d4] bg-[#f7f7f7] text-[#1e2124] dark:border-white/20 dark:bg-[#25292e] dark:text-white">
                 <Upload className="h-4 w-4" strokeWidth={1.75} />
               </div>
-              <p className="text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+              <p className="text-xs font-semibold text-[#1e2124] dark:text-white">
                 Seret satu atau banyak citra CXR
               </p>
-              <p className="mt-0.5 text-[11px] text-[#475569] dark:text-[#94A3B8]">
+              <p className="mt-0.5 text-[11px] text-[#767676] dark:text-[#aaaaaa]">
                 Pilih banyak berkas sekaligus untuk diproses berurutan (antrian)
               </p>
             </div>
           ) : (
             <div
-              className="space-y-2 transition-all duration-300"
+              className="space-y-2"
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
             >
-              {/* Active Image Preview */}
+              {/* Active Image Preview in Tactical Dark Frame */}
               {previewUrl && (
                 <div
-                  className={`overflow-hidden rounded-lg border bg-[#0B1120] transition-colors ${
-                    isDragging
-                      ? 'border-[#0D9488] ring-2 ring-[#0D9488]/30'
-                      : 'border-slate-800'
+                  className={`overflow-hidden rounded-[4px] border bg-[#0d0f11] transition-colors ${
+                    isDragging ? 'border-[#2b5945] ring-1 ring-[#2b5945]' : 'border-[#2a2e33]'
                   }`}
                 >
                   <img
@@ -273,22 +274,22 @@ export function InputPanel({
                 </div>
               )}
 
-              {/* Single-file Metadata Pills (when not multi-queue) */}
+              {/* Single-file Metadata Pills */}
               {!isMultiQueue && selectedFile && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span
-                    className="inline-flex max-w-full items-center gap-1 rounded-md border border-slate-200/90 bg-[#F8FAFC] px-2 py-0.5 text-[11px] text-[#0F172A] dark:border-[#1E293B] dark:bg-[#070B14] dark:text-[#F1F5F9]"
+                    className="inline-flex max-w-full items-center gap-1 rounded-[4px] border border-[#d4d4d4] bg-white px-2 py-0.5 text-[11px] text-[#1e2124] dark:border-white/15 dark:bg-[#1e2124] dark:text-white"
                     title={selectedFile.name}
                   >
                     <FileImage
-                      className="h-3 w-3 shrink-0 text-[#0D9488] dark:text-teal-400"
+                      className="h-3 w-3 shrink-0 text-[#767676] dark:text-[#aaaaaa]"
                       strokeWidth={1.75}
                     />
                     <span className="max-w-[155px] truncate font-medium">{selectedFile.name}</span>
                   </span>
 
                   {imageDimensions && (
-                    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-200/90 bg-[#F8FAFC] px-2 py-0.5 font-mono tabular-nums text-[10px] text-[#475569] dark:border-[#1E293B] dark:bg-[#070B14] dark:text-[#94A3B8]">
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-[4px] border border-[#d4d4d4] bg-white px-2 py-0.5 font-mono tabular-nums text-[10px] text-[#767676] dark:border-white/15 dark:bg-[#1e2124] dark:text-[#aaaaaa]">
                       <Maximize className="h-3 w-3 shrink-0" strokeWidth={1.75} />
                       <span>
                         {imageDimensions.width}×{imageDimensions.height} px
@@ -296,7 +297,7 @@ export function InputPanel({
                     </span>
                   )}
 
-                  <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-200/90 bg-[#F8FAFC] px-2 py-0.5 font-mono tabular-nums text-[10px] text-[#475569] dark:border-[#1E293B] dark:bg-[#070B14] dark:text-[#94A3B8]">
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-[4px] border border-[#d4d4d4] bg-white px-2 py-0.5 font-mono tabular-nums text-[10px] text-[#767676] dark:border-white/15 dark:bg-[#1e2124] dark:text-[#aaaaaa]">
                     <HardDrive className="h-3 w-3 shrink-0" strokeWidth={1.75} />
                     <span>{formatBytesId(selectedFile.size)}</span>
                   </span>
@@ -305,31 +306,31 @@ export function InputPanel({
 
               {/* Multi-File Queue Panel */}
               {isMultiQueue && (
-                <div className="overflow-hidden rounded-lg border border-slate-200/90 bg-[#F8FAFC] dark:border-[#1E293B] dark:bg-[#070B14]">
-                  <div className="flex items-center justify-between border-b border-slate-200/80 px-2.5 py-1.5 text-[11px] dark:border-[#1E293B]">
-                    <span className="font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+                <div className="overflow-hidden rounded-[2px] border border-[#d4d4d4] bg-white dark:border-white/15 dark:bg-[#1e2124]">
+                  <div className="flex items-center justify-between border-b border-[#d4d4d4] bg-[#f7f7f7] px-2.5 py-1.5 text-[11px] dark:border-white/15 dark:bg-[#25292e]">
+                    <span className="font-semibold text-[#1e2124] dark:text-white">
                       Antrian Unggahan ({uploadQueue.length} Citra)
                     </span>
-                    <span className="font-mono tabular-nums text-[10px] text-[#0D9488] dark:text-teal-300">
+                    <span className="font-mono tabular-nums text-[10px] text-[#2b5945] dark:text-[#5eb88e]">
                       {uploadQueue.filter((q) => q.status === 'done').length}/{uploadQueue.length}{' '}
                       selesai
                     </span>
                   </div>
 
                   {batchProgress && (
-                    <div className="border-b border-slate-200/80 bg-white px-2.5 py-1.5 dark:border-[#1E293B] dark:bg-[#0F172A]">
+                    <div className="border-b border-[#d4d4d4] bg-white px-2.5 py-1.5 dark:border-white/15 dark:bg-[#1e2124]">
                       <div className="mb-1 flex items-center justify-between gap-2 text-[10px]">
-                        <span className="truncate font-medium text-[#0F172A] dark:text-[#F1F5F9]">
+                        <span className="truncate font-medium text-[#1e2124] dark:text-white">
                           Memproses {batchProgress.current}/{batchProgress.total}:{' '}
                           {batchProgress.currentFilename}
                         </span>
-                        <span className="shrink-0 font-mono tabular-nums text-[#0D9488] dark:text-teal-300">
+                        <span className="shrink-0 font-mono tabular-nums text-[#2b5945] dark:text-[#5eb88e]">
                           {Math.round((batchProgress.current / batchProgress.total) * 100)}%
                         </span>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                      <div className="h-1.5 w-full overflow-hidden rounded-[2px] bg-[#e5e5e5] dark:bg-white/15">
                         <div
-                          className="h-full rounded-full bg-[#0D9488] transition-all duration-300"
+                          className="h-full bg-[#1e2124] transition-all duration-300 dark:bg-white"
                           style={{
                             width: `${Math.min(
                               100,
@@ -341,7 +342,7 @@ export function InputPanel({
                     </div>
                   )}
 
-                  <div className="max-h-36 divide-y divide-slate-200/70 overflow-y-auto dark:divide-[#1E293B]">
+                  <div className="max-h-36 divide-y divide-[#e5e5e5] overflow-y-auto dark:divide-white/10">
                     {uploadQueue.map((item, idx) => {
                       const isActive = item.id === activeQueueItemId;
                       return (
@@ -363,39 +364,39 @@ export function InputPanel({
                           }
                           className={`flex items-center justify-between gap-2 px-2.5 py-1.5 text-[11px] transition-colors ${
                             isActive
-                              ? 'bg-white dark:bg-[#0F172A]'
-                              : 'hover:bg-white/80 dark:hover:bg-slate-800/50'
+                              ? 'bg-[#f7f7f7] font-semibold dark:bg-[#25292e]'
+                              : 'hover:bg-[#f7f7f7]/70 dark:hover:bg-white/5'
                           }`}
                         >
                           <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                            <span className="w-4 shrink-0 font-mono tabular-nums text-[10px] text-slate-400">
+                            <span className="w-4 shrink-0 font-mono tabular-nums text-[10px] text-[#767676]">
                               {String(idx + 1).padStart(2, '0')}
                             </span>
                             {item.status === 'processing' ? (
                               <Loader2
-                                className="h-3 w-3 shrink-0 animate-spin text-[#0D9488]"
+                                className="h-3 w-3 shrink-0 animate-spin text-[#1e2124] dark:text-white"
                                 strokeWidth={2}
                               />
                             ) : item.status === 'done' ? (
                               <CheckCircle2
-                                className="h-3 w-3 shrink-0 text-[#059669] dark:text-emerald-400"
+                                className="h-3 w-3 shrink-0 text-[#2b5945] dark:text-[#5eb88e]"
                                 strokeWidth={2}
                               />
                             ) : item.status === 'error' ? (
                               <AlertCircle
-                                className="h-3 w-3 shrink-0 text-[#DC2626] dark:text-rose-400"
+                                className="h-3 w-3 shrink-0 text-[#ff4136]"
                                 strokeWidth={2}
                               />
                             ) : (
-                              <span className="h-2 w-2 shrink-0 rounded-full bg-slate-300 dark:bg-slate-600" />
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-[#aaaaaa] dark:bg-white/30" />
                             )}
-                            <span className="truncate font-medium text-[#0F172A] dark:text-[#F1F5F9]">
+                            <span className="truncate text-[#1e2124] dark:text-white">
                               {item.file.name}
                             </span>
                           </div>
 
                           <div className="flex shrink-0 items-center gap-1.5">
-                            <span className="font-mono tabular-nums text-[10px] text-[#475569] dark:text-[#94A3B8]">
+                            <span className="font-mono tabular-nums text-[10px] text-[#767676] dark:text-[#aaaaaa]">
                               {formatBytesId(item.file.size)}
                             </span>
                             {!isSubmitting && (
@@ -406,7 +407,7 @@ export function InputPanel({
                                   onRemoveQueueItem(item.id);
                                 }}
                                 aria-label={`Hapus ${item.file.name} dari antrian`}
-                                className="inline-flex h-5 w-5 items-center justify-center rounded text-slate-400 transition-colors hover:bg-rose-100 hover:text-[#991B1B] dark:hover:bg-rose-950/60 dark:hover:text-rose-300"
+                                className="inline-flex h-5 w-5 items-center justify-center rounded-[2px] text-[#767676] transition-colors hover:bg-[#ff4136]/10 hover:text-[#ff4136]"
                               >
                                 <X className="h-3 w-3" strokeWidth={1.75} />
                               </button>
@@ -424,16 +425,16 @@ export function InputPanel({
                   type="button"
                   onClick={handleOpenPicker}
                   disabled={isSubmitting}
-                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-[#0F172A] transition-colors hover:border-slate-300 hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#1E293B] dark:bg-[#070B14] dark:text-[#F1F5F9] dark:hover:border-slate-600 dark:hover:bg-slate-800/80 lg:min-h-[32px]"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#aaaaaa] bg-white px-2.5 py-1 text-xs font-medium text-[#1e2124] transition-colors hover:bg-[#f7f7f7] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/25 dark:bg-[#1e2124] dark:text-white dark:hover:bg-[#25292e] lg:min-h-[34px]"
                 >
-                  <Plus className="h-3.5 w-3.5 text-[#0D9488] dark:text-teal-400" strokeWidth={1.75} />
+                  <Plus className="h-3.5 w-3.5 text-[#2b5945] dark:text-[#5eb88e]" strokeWidth={1.75} />
                   <span>Tambah Citra</span>
                 </button>
                 <button
                   type="button"
                   onClick={onClearFile}
                   disabled={isSubmitting}
-                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-[#991B1B] transition-colors hover:border-[#FECACA] hover:bg-[#FEF2F2] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#1E293B] dark:bg-[#070B14] dark:text-rose-300 dark:hover:border-rose-800/70 dark:hover:bg-rose-950/50 lg:min-h-[32px]"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#aaaaaa] bg-white px-2.5 py-1 text-xs font-medium text-[#ff4136] transition-colors hover:border-[#ff4136] hover:bg-[#ff4136]/5 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/25 dark:bg-[#1e2124] dark:text-[#ff5c52] dark:hover:border-[#ff4136] lg:min-h-[34px]"
                 >
                   <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                   <span>{isMultiQueue ? 'Hapus Semua' : 'Hapus'}</span>
@@ -443,23 +444,25 @@ export function InputPanel({
           )}
 
           {fileError && (
-            <div className="mt-2 flex items-start gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-2 text-xs text-[#991B1B] dark:border-rose-800/70 dark:bg-rose-950/60 dark:text-rose-300">
+            <div className="mt-2 flex items-start gap-2 rounded-[2px] border border-[#ff4136] bg-white px-2.5 py-2 text-xs text-[#ff4136] dark:bg-[#1e2124] dark:text-[#ff5c52]">
               <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
               <span>{fileError}</span>
             </div>
           )}
         </section>
 
-        {/* Section 2: Metadata Kasus (Opsional) + Mode & Arsitektur */}
+        {/* Section /0.2: Mode Analisis & Identitas Kasus */}
         <section className="p-3.5">
-          <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
-            2. Mode &amp; Identitas Kasus
+          <h2 className="caption-mono mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase text-[#1e2124] dark:text-white">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#2b5945] dark:bg-[#5eb88e]" />
+            <span>/0.2 MODE &amp; IDENTITAS KASUS</span>
           </h2>
 
+          {/* Filter-pill tabs per DESIGN.md: inactive = canvas-soft borderless, active = canvas + 1px border */}
           <div
             role="tablist"
             aria-label="Mode Analisis"
-            className="grid grid-cols-2 gap-1 rounded-lg border border-slate-200/80 bg-[#EEF2F7] p-1 dark:border-[#1E293B] dark:bg-[#070B14]"
+            className="grid grid-cols-2 gap-1 rounded-[3px] border border-[#d4d4d4] bg-[#eeeeee] p-1 dark:border-white/15 dark:bg-[#14171a]"
           >
             <button
               type="button"
@@ -467,10 +470,10 @@ export function InputPanel({
               aria-selected={mode === 'single'}
               disabled={isSubmitting}
               onClick={() => onModeChange('single')}
-              className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-all duration-200 lg:min-h-[32px] ${
+              className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[4px] px-2 py-1 text-xs font-medium transition-colors lg:min-h-[32px] ${
                 mode === 'single'
-                  ? 'bg-[#0D9488] text-white'
-                  : 'text-[#475569] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9]'
+                  ? 'border border-[#aaaaaa] bg-white text-[#1e2124] dark:border-white/30 dark:bg-[#25292e] dark:text-white'
+                  : 'text-[#767676] hover:text-[#1e2124] dark:text-[#aaaaaa] dark:hover:text-white'
               }`}
             >
               <Layers className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
@@ -482,10 +485,10 @@ export function InputPanel({
               aria-selected={mode === 'compare'}
               disabled={isSubmitting}
               onClick={() => onModeChange('compare')}
-              className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-all duration-200 lg:min-h-[32px] ${
+              className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[4px] px-2 py-1 text-xs font-medium transition-colors lg:min-h-[32px] ${
                 mode === 'compare'
-                  ? 'bg-[#0D9488] text-white'
-                  : 'text-[#475569] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9]'
+                  ? 'border border-[#aaaaaa] bg-white text-[#1e2124] dark:border-white/30 dark:bg-[#25292e] dark:text-white'
+                  : 'text-[#767676] hover:text-[#1e2124] dark:text-[#aaaaaa] dark:hover:text-white'
               }`}
             >
               <GitCompareArrows className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
@@ -502,10 +505,10 @@ export function InputPanel({
                 return (
                   <label
                     key={item.key}
-                    className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-2.5 py-1.5 transition-all duration-200 ${
+                    className={`flex cursor-pointer items-center gap-2.5 rounded-[4px] border px-2.5 py-1.5 transition-colors ${
                       checked
-                        ? 'border-[#0D9488] bg-[#F8FAFC] dark:border-teal-400 dark:bg-[#070B14]'
-                        : 'border-slate-200/80 bg-white hover:border-slate-300 hover:bg-[#F8FAFC] dark:border-[#1E293B] dark:bg-[#070B14]/60 dark:hover:border-slate-600 dark:hover:bg-slate-800/60'
+                        ? 'border-[#1e2124] bg-white dark:border-white dark:bg-[#25292e]'
+                        : 'border-[#d4d4d4] bg-white/70 hover:border-[#aaaaaa] hover:bg-white dark:border-white/15 dark:bg-[#1e2124]/60 dark:hover:border-white/30 dark:hover:bg-[#1e2124]'
                     }`}
                   >
                     <input
@@ -514,25 +517,26 @@ export function InputPanel({
                       value={item.key}
                       checked={checked}
                       onChange={() => onModelChange(item.key)}
-                      className="h-3.5 w-3.5 shrink-0 accent-[#0D9488]"
+                      className="h-3.5 w-3.5 shrink-0 accent-[#1e2124] dark:accent-white"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-1.5">
-                          <span className="truncate text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+                          <span className="truncate text-xs font-semibold text-[#1e2124] dark:text-white">
                             {item.displayName}
                           </span>
                           {item.isDefault && (
-                            <span className="shrink-0 whitespace-nowrap rounded border border-[#0D9488]/30 bg-[#0D9488]/10 px-1.5 text-[10px] font-medium text-[#0D9488] dark:text-teal-300">
+                            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#aaaaaa]/70 bg-[#f7f7f7] px-1.5 text-[10px] font-medium text-[#1e2124] dark:border-white/20 dark:bg-[#1e2124] dark:text-white">
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#2b5945] dark:bg-[#5eb88e]" />
                               Default
                             </span>
                           )}
                         </div>
-                        <span className="shrink-0 whitespace-nowrap font-mono tabular-nums text-[11px] text-[#475569] dark:text-[#94A3B8]">
+                        <span className="shrink-0 whitespace-nowrap font-mono tabular-nums text-[11px] text-[#767676] dark:text-[#aaaaaa]">
                           {live?.size_mb != null ? `${formatDecimalId(live.size_mb, 2)} MB` : ''}
                         </span>
                       </div>
-                      <p className="truncate text-[10px] text-[#475569] dark:text-[#94A3B8]">
+                      <p className="truncate text-[10px] text-[#767676] dark:text-[#aaaaaa]">
                         {item.paradigm}
                       </p>
                     </div>
@@ -541,20 +545,20 @@ export function InputPanel({
               })}
             </fieldset>
           ) : (
-            <div className="mt-2.5 rounded-lg border border-slate-200/80 bg-[#F8FAFC] px-3 py-2 text-[11px] leading-relaxed text-[#475569] dark:border-[#1E293B] dark:bg-[#070B14] dark:text-[#94A3B8]">
-              Menjalankan <strong className="text-[#0F172A] dark:text-[#F1F5F9]">VGG-16</strong>,{' '}
-              <strong className="text-[#0F172A] dark:text-[#F1F5F9]">ResNet-50</strong>, dan{' '}
-              <strong className="text-[#0F172A] dark:text-[#F1F5F9]">MobileNetV2</strong> berurutan
-              untuk membandingkan konsensus, latensi, dan Grad-CAM.
+            <div className="mt-2.5 rounded-[2px] border border-[#d4d4d4] bg-white px-3 py-2 text-[11px] leading-relaxed text-[#767676] dark:border-white/15 dark:bg-[#1e2124] dark:text-[#aaaaaa]">
+              Menjalankan <strong className="text-[#1e2124] dark:text-white">VGG-16</strong>,{' '}
+              <strong className="text-[#1e2124] dark:text-white">ResNet-50</strong>, dan{' '}
+              <strong className="text-[#1e2124] dark:text-white">MobileNetV2</strong> berurutan untuk
+              membandingkan konsensus, latensi, dan Grad-CAM.
             </div>
           )}
 
           {/* Optional Case Code & Clinical Notes */}
-          <div className="mt-2.5 grid grid-cols-1 gap-2 border-t border-slate-200/70 pt-2.5 dark:border-[#1E293B]">
+          <div className="mt-2.5 grid grid-cols-1 gap-2 border-t border-[#d4d4d4] pt-2.5 dark:border-white/15">
             <div>
               <label
                 htmlFor="case-code-input"
-                className="mb-1 block text-[11px] font-medium text-[#475569] dark:text-[#94A3B8]"
+                className="mb-1 block text-[11px] font-medium text-[#767676] dark:text-[#aaaaaa]"
               >
                 {isMultiQueue ? 'Awalan Kode Kasus' : 'Kode Kasus'}{' '}
                 <span className="font-normal opacity-75">
@@ -568,13 +572,13 @@ export function InputPanel({
                 disabled={isSubmitting}
                 onChange={(e) => onCaseCodeChange(e.target.value)}
                 placeholder="CXR-20261216-001"
-                className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 py-1.5 font-mono text-xs text-[#0F172A] placeholder:text-slate-400 outline-none transition-colors focus:border-[#0D9488] focus:bg-white dark:border-[#1E293B] dark:bg-[#070B14] dark:text-[#F1F5F9] dark:placeholder:text-slate-500 dark:focus:border-teal-400 dark:focus:bg-[#0B1120]"
+                className="w-full rounded-[4px] border border-[#aaaaaa] bg-white px-2.5 py-1.5 font-mono text-xs text-[#1e2124] placeholder:text-[#aaaaaa] dark:border-white/25 dark:bg-[#1e2124] dark:text-white dark:placeholder:text-[#767676]"
               />
             </div>
             <div>
               <label
                 htmlFor="clinical-notes-input"
-                className="mb-1 block text-[11px] font-medium text-[#475569] dark:text-[#94A3B8]"
+                className="mb-1 block text-[11px] font-medium text-[#767676] dark:text-[#aaaaaa]"
               >
                 Catatan Klinis <span className="font-normal opacity-75">(opsional)</span>
               </label>
@@ -585,7 +589,7 @@ export function InputPanel({
                 disabled={isSubmitting}
                 onChange={(e) => onNotesChange(e.target.value)}
                 placeholder="Keluhan singkat atau catatan observasi..."
-                className="w-full resize-none rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 py-1.5 text-xs text-[#0F172A] placeholder:text-slate-400 outline-none transition-colors focus:border-[#0D9488] focus:bg-white dark:border-[#1E293B] dark:bg-[#070B14] dark:text-[#F1F5F9] dark:placeholder:text-slate-500 dark:focus:border-teal-400 dark:focus:bg-[#0B1120]"
+                className="w-full resize-none rounded-[4px] border border-[#aaaaaa] bg-white px-2.5 py-1.5 text-xs text-[#1e2124] placeholder:text-[#aaaaaa] dark:border-white/25 dark:bg-[#1e2124] dark:text-white dark:placeholder:text-[#767676]"
               />
             </div>
           </div>
@@ -595,7 +599,7 @@ export function InputPanel({
               type="button"
               onClick={onRunAnalysis}
               disabled={!canSubmit}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#0F4C81] px-4 py-2 text-sm font-medium text-white transition-all duration-200 hover:bg-[#0B3A63] active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-400 dark:disabled:bg-slate-700 dark:disabled:text-slate-400"
+              className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-[4px] bg-[#1e2124] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#1e1f2b] active:bg-[#2c6415] disabled:cursor-not-allowed disabled:bg-[#aaaaaa] disabled:text-white dark:bg-white dark:text-[#1e2124] dark:hover:bg-[#f7f7f7] dark:active:bg-[#2c6415] dark:active:text-white dark:disabled:bg-white/20 dark:disabled:text-[#767676]"
             >
               {isSubmitting ? (
                 <>
@@ -624,7 +628,7 @@ export function InputPanel({
               <button
                 type="button"
                 onClick={onStopBatch}
-                className="inline-flex min-h-[34px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 text-xs font-medium text-[#991B1B] transition-colors hover:bg-rose-100 dark:border-rose-800/70 dark:bg-rose-950/60 dark:text-rose-300 dark:hover:border-rose-700 dark:hover:bg-rose-900/60"
+                className="inline-flex min-h-[34px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#ff4136] bg-white px-3 text-xs font-medium text-[#ff4136] transition-colors hover:bg-[#ff4136]/5 dark:bg-[#1e2124] dark:text-[#ff5c52]"
               >
                 <Square className="h-3 w-3" strokeWidth={2} />
                 <span>Hentikan Sisa Antrian</span>
@@ -633,32 +637,29 @@ export function InputPanel({
           </div>
         </section>
 
-        {/* Section 3: Compact Button for Session History Popup */}
+        {/* Section /0.3: Session History Popup Trigger */}
         <section className="p-3.5">
           <button
             type="button"
             onClick={onOpenSessionHistory}
-            className="group flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-left text-xs font-medium text-[#0F172A] transition-colors hover:border-[#0D9488] hover:bg-white dark:border-[#1E293B] dark:bg-[#070B14] dark:text-[#F1F5F9] dark:hover:border-teal-400 dark:hover:bg-slate-800/80"
+            className="group flex min-h-[40px] w-full items-center justify-between gap-2 rounded-[4px] border border-[#aaaaaa] bg-white px-3 py-2 text-left text-xs font-medium text-[#1e2124] transition-colors hover:bg-[#f7f7f7] dark:border-white/25 dark:bg-[#1e2124] dark:text-white dark:hover:bg-[#25292e]"
           >
             <span className="inline-flex items-center gap-2">
-              <History
-                className="h-4 w-4 shrink-0 text-[#0D9488] dark:text-teal-400"
-                strokeWidth={1.75}
-              />
+              <History className="h-4 w-4 shrink-0 text-[#767676] dark:text-[#aaaaaa]" strokeWidth={1.75} />
               <span>Riwayat Sesi Ini</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span
-                className={`rounded px-1.5 py-0.5 font-mono tabular-nums text-[10px] font-semibold ${
+                className={`rounded-[2px] border px-1.5 py-0.5 font-mono tabular-nums text-[10px] font-semibold ${
                   sessionHistoryCount > 0
-                    ? 'bg-[#0D9488]/12 text-[#0D9488] dark:bg-teal-950/80 dark:text-teal-300'
-                    : 'bg-slate-200/80 text-[#475569] dark:bg-slate-800 dark:text-[#94A3B8]'
+                    ? 'border-[#aaaaaa] bg-[#f7f7f7] text-[#1e2124] dark:border-white/25 dark:bg-[#25292e] dark:text-white'
+                    : 'border-[#d4d4d4] bg-[#f7f7f7] text-[#767676] dark:border-white/15 dark:bg-[#181a1e] dark:text-[#aaaaaa]'
                 }`}
               >
                 {sessionHistoryCount}
               </span>
               <ChevronRight
-                className="h-3.5 w-3.5 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#0D9488] dark:group-hover:text-teal-300"
+                className="h-3.5 w-3.5 text-[#767676] transition-transform group-hover:translate-x-0.5 dark:text-[#aaaaaa]"
                 strokeWidth={1.75}
               />
             </span>

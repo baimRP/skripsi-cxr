@@ -12,6 +12,29 @@ const LEGACY_APP_FOLDER_NAME = 'CXR-Analisis-Histori';
 const HISTORY_FILE_NAME = 'history.json';
 const INVALID_FOLDER_CHARS_RE = /[/\\]/;
 
+/**
+ * Direct Google Drive web URL pointing to a specific folder ID (e.g. `Drive Saya / bigdik`).
+ */
+export function getGoogleDriveFolderUrl(folderId?: string | null): string | null {
+  const cleanId = folderId?.trim();
+  if (!cleanId) return null;
+  return `https://drive.google.com/drive/folders/${encodeURIComponent(cleanId)}`;
+}
+
+/**
+ * Direct Google Drive web URL preferring the containing folder ID, falling back to the file viewer URL.
+ */
+export function getGoogleDriveItemUrl(
+  folderId?: string | null,
+  fileId?: string | null
+): string | null {
+  const folderUrl = getGoogleDriveFolderUrl(folderId);
+  if (folderUrl) return folderUrl;
+  const cleanFileId = fileId?.trim();
+  if (!cleanFileId) return null;
+  return `https://drive.google.com/file/d/${encodeURIComponent(cleanFileId)}/view`;
+}
+
 export class DriveAuthExpiredError extends Error {
   constructor(message = 'Sesi akses Google Drive telah kedaluwarsa. Perbarui sesi Google Anda.') {
     super(message);
@@ -360,7 +383,13 @@ function mergeAndSortBuckets(buckets: HistoryBucket[]): DriveHistoryItem[] {
   for (const bucket of buckets) {
     for (const item of bucket.items) {
       if (!byId.has(item.id)) {
-        byId.set(item.id, item);
+        const resolvedFolderId = item.driveFolderId || bucket.parentFolderId || null;
+        byId.set(
+          item.id,
+          resolvedFolderId !== item.driveFolderId
+            ? { ...item, driveFolderId: resolvedFolderId }
+            : item
+        );
       }
     }
   }

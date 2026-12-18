@@ -224,24 +224,24 @@ export function GradCAMLightbox({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#090E1A]/90 p-3 backdrop-blur-xs sm:p-6"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#0d0f11]/92 p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={`Tampilan diperbesar ${current.title}`}
       onClick={onClose}
     >
       <div
-        className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-700/90 bg-[#0B1120] text-slate-100 shadow-[0_20px_50px_rgba(0,0,0,0.55)]"
+        className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-[2px] border border-white/25 bg-[#0d0f11] text-white shadow-[0_12px_36px_rgba(0,0,0,0.45)]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Dark PACS Toolbar — locked single-row layout so model switcher never jumps */}
-        <div className="flex items-center justify-between gap-3 border-b border-slate-800 bg-[#0F172A] px-4 py-3">
+        {/* Top Monochrome Tactical Toolbar */}
+        <div className="flex items-center justify-between gap-3 border-b border-white/15 bg-[#14171a] px-4 py-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <div className="truncate text-sm font-semibold text-white">{current.title}</div>
               {current.predictedClass && classStyle && (
                 <span
-                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-semibold ${classStyle.bg} ${classStyle.text} ${classStyle.border}`}
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2 py-0.5 text-[11px] font-semibold ${classStyle.bg} ${classStyle.text} ${classStyle.border}`}
                 >
                   <span className={`h-1.5 w-1.5 rounded-full ${classStyle.dotColor}`} />
                   <span>{current.predictedClass}</span>
@@ -253,23 +253,23 @@ export function GradCAMLightbox({
                 </span>
               )}
             </div>
-            <div className="mt-0.5 truncate font-mono text-[11px] text-slate-400">
+            <div className="mt-0.5 truncate font-mono text-[11px] text-[#aaaaaa]">
               {current.subtitle}
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
             {items.length > 1 && (
-              <div className="hidden items-center gap-1 rounded-lg border border-slate-800 bg-[#0B1120] p-1 md:flex">
+              <div className="hidden items-center gap-1 rounded-[3px] border border-white/15 bg-[#0d0f11] p-1 md:flex">
                 {items.map((item, idx) => (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => onSelectIndex(idx)}
-                    className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    className={`whitespace-nowrap rounded-[3px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
                       idx === activeIndex
-                        ? 'bg-[#0F4C81] text-white'
-                        : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100'
+                        ? 'bg-white text-[#1e2124]'
+                        : 'text-[#aaaaaa] hover:bg-white/10 hover:text-white'
                     }`}
                   >
                     {item.title}
@@ -281,7 +281,7 @@ export function GradCAMLightbox({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/70 text-slate-300 transition-colors hover:bg-slate-700 hover:text-white"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[4px] border border-white/25 bg-[#1e2124] text-[#dddddd] transition-colors hover:border-white hover:bg-white hover:text-[#1e2124]"
               aria-label="Tutup tampilan diperbesar"
             >
               <X className="h-4 w-4" strokeWidth={1.75} />
@@ -289,13 +289,13 @@ export function GradCAMLightbox({
           </div>
         </div>
 
-        {/* Main Radiograph Stage (Flexible Direct Cursor-Targeted Zoom & Drag Pan) */}
-        <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-[#0B1120] p-4 sm:p-5">
+        {/* Main Radiograph Stage */}
+        <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-[#0d0f11] p-4 sm:p-5">
           {items.length > 1 && (
             <button
               type="button"
               onClick={() => onSelectIndex((activeIndex - 1 + items.length) % items.length)}
-              className="absolute left-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700/80 bg-[#0F172A]/90 text-slate-200 transition-colors hover:bg-slate-800"
+              className="absolute left-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-[#1e2124]/95 text-white transition-colors hover:border-white hover:bg-white hover:text-[#1e2124]"
               aria-label="Citra sebelumnya"
             >
               <ChevronLeft className="h-5 w-5" strokeWidth={1.75} />
@@ -309,7 +309,7 @@ export function GradCAMLightbox({
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
             onDoubleClick={handleDoubleClick}
-            className={`relative aspect-square w-full max-w-[min(54vh,480px)] touch-none select-none overflow-hidden rounded-lg border border-slate-800 bg-[#0B1120] ${
+            className={`relative aspect-square w-full max-w-[min(54vh,480px)] touch-none select-none overflow-hidden rounded-[4px] border border-white/15 bg-[#0d0f11] ${
               isPanning ? 'cursor-grabbing' : isZoomed ? 'cursor-grab' : 'cursor-zoom-in'
             }`}
           >
@@ -342,14 +342,14 @@ export function GradCAMLightbox({
                   type="button"
                   data-no-pan="true"
                   onClick={() => setViewport(DEFAULT_VIEWPORT)}
-                  className="inline-flex items-center gap-1 rounded border border-[#38BDF8]/50 bg-[#0F172A]/90 px-2 py-0.5 font-mono tabular-nums text-[10px] font-medium text-[#38BDF8] transition-colors hover:bg-slate-800 hover:text-white"
+                  className="inline-flex items-center gap-1 rounded-[4px] border border-white/60 bg-white px-2 py-0.5 font-mono tabular-nums text-[10px] font-semibold text-[#1e2124] transition-colors hover:bg-[#f7f7f7]"
                   title="Reset zoom ke 1×"
                 >
                   <span>{formatFlexibleZoom(viewport.scale)}</span>
                   <RotateCcw className="h-2.5 w-2.5" strokeWidth={1.75} />
                 </button>
               ) : (
-                <div className="pointer-events-none rounded bg-[#0B1120]/75 px-2 py-0.5 font-mono tabular-nums text-[10px] text-slate-200/90">
+                <div className="pointer-events-none rounded-[2px] border border-white/15 bg-[#14171a]/85 px-2 py-0.5 font-mono tabular-nums text-[10px] text-[#dddddd]">
                   224×224
                   {settings.inverted ? ' · INVERT' : ''}
                 </div>
@@ -357,7 +357,7 @@ export function GradCAMLightbox({
             </div>
           </div>
 
-          <p className="mt-2 text-center font-mono text-[10px] text-slate-400">
+          <p className="mt-2 text-center font-mono text-[10px] text-[#aaaaaa]">
             Scroll atau klik ganda pada foto untuk zoom di titik pilihan · Seret untuk menggeser
             saat diperbesar
           </p>
@@ -366,7 +366,7 @@ export function GradCAMLightbox({
             <button
               type="button"
               onClick={() => onSelectIndex((activeIndex + 1) % items.length)}
-              className="absolute right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700/80 bg-[#0F172A]/90 text-slate-200 transition-colors hover:bg-slate-800"
+              className="absolute right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-[#1e2124]/95 text-white transition-colors hover:border-white hover:bg-white hover:text-[#1e2124]"
               aria-label="Citra berikutnya"
             >
               <ChevronRight className="h-5 w-5" strokeWidth={1.75} />
@@ -376,16 +376,16 @@ export function GradCAMLightbox({
 
         {/* Mobile / Narrow Tablet item switcher */}
         {items.length > 1 && (
-          <div className="flex gap-1.5 overflow-x-auto border-t border-slate-800 bg-[#0F172A] px-4 py-2 md:hidden">
+          <div className="flex gap-1.5 overflow-x-auto border-t border-white/15 bg-[#14171a] px-4 py-2 md:hidden">
             {items.map((item, idx) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onSelectIndex(idx)}
-                className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-md px-3 py-1 text-xs font-medium ${
+                className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-[3px] px-3 py-1 text-xs font-medium ${
                   idx === activeIndex
-                    ? 'bg-[#0F4C81] text-white'
-                    : 'border border-slate-700 bg-slate-800/50 text-slate-300'
+                    ? 'bg-white text-[#1e2124]'
+                    : 'border border-white/25 bg-[#1e2124] text-[#dddddd]'
                 }`}
               >
                 {item.title}
@@ -394,14 +394,14 @@ export function GradCAMLightbox({
           </div>
         )}
 
-        {/* Bottom Dark PACS Controls (Windowing + Opacity + Hotspot Threshold + Reset) */}
-        <div className="space-y-2.5 border-t border-slate-800 bg-[#0F172A] px-4 py-3 text-xs">
+        {/* Bottom Dark Controls */}
+        <div className="space-y-2.5 border-t border-white/15 bg-[#14171a] px-4 py-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-3">
             {/* Brightness, Contrast, Invert */}
             <div className="flex flex-wrap items-center gap-3 text-[11px]">
               <div className="flex items-center gap-1.5">
-                <SunMedium className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.75} />
-                <span className="text-slate-300">Kecerahan</span>
+                <SunMedium className="h-3.5 w-3.5 text-[#aaaaaa]" strokeWidth={1.75} />
+                <span className="text-[#dddddd]">Kecerahan</span>
                 <input
                   type="range"
                   min={50}
@@ -413,14 +413,14 @@ export function GradCAMLightbox({
                   aria-label="Kecerahan"
                   className="pacs-slider w-16"
                 />
-                <span className="w-8 font-mono tabular-nums text-[10px] text-slate-300">
+                <span className="w-8 font-mono tabular-nums text-[10px] text-white">
                   {settings.brightness}%
                 </span>
               </div>
 
               <div className="flex items-center gap-1.5">
-                <Contrast className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.75} />
-                <span className="text-slate-300">Kontras</span>
+                <Contrast className="h-3.5 w-3.5 text-[#aaaaaa]" strokeWidth={1.75} />
+                <span className="text-[#dddddd]">Kontras</span>
                 <input
                   type="range"
                   min={50}
@@ -432,7 +432,7 @@ export function GradCAMLightbox({
                   aria-label="Kontras"
                   className="pacs-slider w-16"
                 />
-                <span className="w-8 font-mono tabular-nums text-[10px] text-slate-300">
+                <span className="w-8 font-mono tabular-nums text-[10px] text-white">
                   {settings.contrast}%
                 </span>
               </div>
@@ -442,10 +442,10 @@ export function GradCAMLightbox({
                 onClick={() =>
                   onChangeSettings((prev) => ({ ...prev, inverted: !prev.inverted }))
                 }
-                className={`min-h-[28px] rounded border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                className={`min-h-[28px] rounded-[4px] border px-2 py-0.5 text-[11px] font-medium transition-colors ${
                   settings.inverted
-                    ? 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#38BDF8]'
-                    : 'border-slate-700 bg-slate-800/80 text-slate-300 hover:text-white'
+                    ? 'border-white bg-white text-[#1e2124]'
+                    : 'border-white/25 bg-[#1e2124] text-[#dddddd] hover:text-white'
                 }`}
               >
                 Invert
@@ -458,7 +458,7 @@ export function GradCAMLightbox({
                 onChangeSettings(() => ({ ...DEFAULT_VIEWER_SETTINGS }));
                 setViewport(DEFAULT_VIEWPORT);
               }}
-              className="inline-flex min-h-[28px] items-center gap-1 rounded border border-slate-700 bg-slate-800/70 px-2.5 py-0.5 text-[11px] text-slate-300 transition-colors hover:border-slate-500 hover:text-white"
+              className="inline-flex min-h-[28px] items-center gap-1 rounded-[4px] border border-white/25 bg-[#1e2124] px-2.5 py-0.5 text-[11px] text-[#dddddd] transition-colors hover:border-white/60 hover:text-white"
             >
               <RotateCcw className="h-3 w-3" strokeWidth={1.75} />
               <span>Reset</span>
@@ -466,10 +466,10 @@ export function GradCAMLightbox({
           </div>
 
           {hasHeatmap && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-2 text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-2 text-[11px]">
               <div className="flex items-center gap-2">
-                <SlidersHorizontal className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.75} />
-                <span className="text-slate-300">Opasitas</span>
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#aaaaaa]" strokeWidth={1.75} />
+                <span className="text-[#dddddd]">Opasitas</span>
                 <input
                   type="range"
                   min={0}
@@ -495,10 +495,10 @@ export function GradCAMLightbox({
                       thresholdPct: prev.thresholdPct > 0 ? 0 : 38,
                     }))
                   }
-                  className={`inline-flex min-h-[28px] items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                  className={`inline-flex min-h-[28px] items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[11px] font-medium transition-colors ${
                     isHotspotActive
-                      ? 'border-amber-400/70 bg-amber-500/15 text-amber-300'
-                      : 'border-slate-700 bg-slate-800/80 text-slate-300 hover:text-white'
+                      ? 'border-[#d99b26] bg-[#d99b26]/20 text-[#f3c363]'
+                      : 'border-white/25 bg-[#1e2124] text-[#dddddd] hover:text-white'
                   }`}
                 >
                   <Flame className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -515,7 +515,7 @@ export function GradCAMLightbox({
                   aria-label="Ambang aktivasi"
                   className="pacs-slider w-20"
                 />
-                <span className="w-8 font-mono tabular-nums text-[10px] text-slate-300">
+                <span className="w-8 font-mono tabular-nums text-[10px] text-white">
                   {settings.thresholdPct}%
                 </span>
               </div>
@@ -523,8 +523,8 @@ export function GradCAMLightbox({
           )}
 
           <div className="space-y-1">
-            <div className="jet-colormap-bar h-2 w-full rounded-sm border border-slate-700" />
-            <div className="flex items-center justify-between font-mono tabular-nums text-[10px] text-slate-400">
+            <div className="jet-colormap-bar h-2 w-full rounded-[2px] border border-white/20" />
+            <div className="flex items-center justify-between font-mono tabular-nums text-[10px] text-[#aaaaaa]">
               <span>Rendah (0,00 · Biru)</span>
               <span>Sedang (0,50 · Hijau/Kuning)</span>
               <span>Tinggi (1,00 · Merah)</span>
