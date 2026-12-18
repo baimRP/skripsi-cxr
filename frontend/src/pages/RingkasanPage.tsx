@@ -377,15 +377,15 @@ export function RingkasanPage() {
   return (
     <div className="space-y-4">
       {/* Top Editorial Header + Data Source Switcher */}
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#aaaaaa] pb-4 dark:border-white/25">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#c5b694] pb-4 dark:border-[#c8a86b]/40">
         <div>
           <div className="inline-flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-[#2b5945] dark:bg-[#5eb88e]" />
-            <span className="caption-mono text-[10px] uppercase text-[#1e2124] dark:text-white">
+            <span className="h-2 w-2 rounded-full bg-[#2b5945] dark:bg-[#5bf4e6]" />
+            <span className="caption-mono text-[10px] uppercase text-[#16242d] dark:text-[#edf3f5]">
               DASBOR EVALUASI &amp; ARSITEKTUR
             </span>
           </div>
-          <h1 className="mt-2 text-2xl font-normal tracking-[-0.03em] text-[#aaaaaa] sm:text-3xl">
+          <h1 className="mt-2 text-2xl font-normal tracking-[-0.03em] text-[#5e5648] dark:text-[#e9dfc8] sm:text-3xl">
             Statistik Nyata &amp; Spesifikasi 3 Model
           </h1>
         </div>
@@ -394,7 +394,7 @@ export function RingkasanPage() {
           <div
             role="tablist"
             aria-label="Sumber Data Statistik"
-            className="flex items-center gap-1 rounded-[3px] border border-[#d4d4d4] bg-[#eeeeee] p-1 dark:border-white/15 dark:bg-[#14171a]"
+            className="flex items-center gap-1 rounded-[3px] border border-[#dfd6c3] bg-[#eae3d3] p-1 dark:border-[#c8a86b]/20 dark:bg-[#0d171f]"
           >
             <button
               type="button"
@@ -403,8 +403,8 @@ export function RingkasanPage() {
               onClick={() => setSource('default-dataset')}
               className={`inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 py-1 text-xs font-medium transition-colors ${
                 source === 'default-dataset'
-                  ? 'border border-[#aaaaaa] bg-white text-[#1e2124] dark:border-white/30 dark:bg-[#25292e] dark:text-white'
-                  : 'text-[#767676] hover:text-[#1e2124] dark:text-[#aaaaaa] dark:hover:text-white'
+                  ? 'border border-[#c5b694] bg-[#fbf9f4] text-[#16242d] dark:border-[#c8a86b]/45 dark:bg-[#15232d] dark:text-[#edf3f5]'
+                  : 'text-[#596870] hover:text-[#16242d] dark:text-[#8fa3ad] dark:hover:text-white'
               }`}
             >
               <Database className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -417,8 +417,8 @@ export function RingkasanPage() {
               onClick={() => setSource('my-history')}
               className={`inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 py-1 text-xs font-medium transition-colors ${
                 source === 'my-history'
-                  ? 'border border-[#aaaaaa] bg-white text-[#1e2124] dark:border-white/30 dark:bg-[#25292e] dark:text-white'
-                  : 'text-[#767676] hover:text-[#1e2124] dark:text-[#aaaaaa] dark:hover:text-white'
+                  ? 'border border-[#c5b694] bg-[#fbf9f4] text-[#16242d] dark:border-[#c8a86b]/45 dark:bg-[#15232d] dark:text-[#edf3f5]'
+                  : 'text-[#596870] hover:text-[#16242d] dark:text-[#8fa3ad] dark:hover:text-white'
               }`}
             >
               <FolderClock className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -430,58 +430,58 @@ export function RingkasanPage() {
             type="button"
             disabled={loading}
             onClick={() => void loadActiveSource(source)}
-            className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-[4px] border border-[#aaaaaa] bg-white text-[#1e2124] transition-colors hover:bg-[#f7f7f7] disabled:opacity-50 dark:border-white/25 dark:bg-[#1e2124] dark:text-white dark:hover:bg-[#25292e]"
+            className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-[4px] border border-[#c5b694] bg-[#fbf9f4] text-[#16242d] transition-colors hover:bg-[#f3eee2] disabled:opacity-50 dark:border-[#c8a86b]/40 dark:bg-[#101a21] dark:text-[#edf3f5] dark:hover:bg-[#15232d]"
             title="Muat ulang statistik"
             aria-label="Muat ulang statistik"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.75} />
           </button>
 
-          <span className="hidden pl-2 font-mono tabular-nums text-sm text-[#1e2124] dark:text-white sm:inline">
+          <span className="hidden pl-2 font-mono tabular-nums text-sm text-[#16242d] dark:text-[#edf3f5] sm:inline">
             /0.3
           </span>
         </div>
       </div>
 
       {errorMsg && (
-        <div className="flex items-start gap-2 rounded-[2px] border border-[#ff4136] bg-[#f7f7f7] px-4 py-3 text-xs text-[#ff4136] dark:bg-[#25292e] dark:text-[#ff5c52]">
+        <div className="flex items-start gap-2 rounded-[2px] border border-[#ff4136] bg-[#f3eee2] px-4 py-3 text-xs text-[#ff4136] dark:bg-[#15232d] dark:text-[#ff5c52]">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {loading ? (
-        <div className="flex flex-col items-center justify-center rounded-[2px] border border-[#d4d4d4] bg-[#f7f7f7] py-14 text-xs text-[#767676] dark:border-white/15 dark:bg-[#181a1e] dark:text-[#aaaaaa]">
-          <Loader2 className="h-6 w-6 animate-spin text-[#1e2124] dark:text-white" strokeWidth={1.75} />
+        <div className="flex flex-col items-center justify-center rounded-[2px] border border-[#dfd6c3] bg-[#f3eee2] py-14 text-xs text-[#596870] dark:border-[#c8a86b]/20 dark:bg-[#0c141a] dark:text-[#8fa3ad]">
+          <Loader2 className="h-6 w-6 animate-spin text-[#16242d] dark:text-[#edf3f5]" strokeWidth={1.75} />
           <span className="mt-2">Menghitung metrik statistik dari data aktual...</span>
         </div>
       ) : (
         <>
           {/* 4-Column Hairline KPI Strip */}
-          <div className="grid grid-cols-2 divide-y divide-[#d4d4d4] rounded-[2px] border border-[#d4d4d4] bg-[#f7f7f7] dark:divide-white/15 dark:border-white/15 dark:bg-[#181a1e] lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+          <div className="grid grid-cols-2 divide-y divide-[#dfd6c3] rounded-[2px] border border-[#dfd6c3] bg-[#f3eee2] dark:divide-[#c8a86b]/20 dark:border-[#c8a86b]/20 dark:bg-[#0c141a] lg:grid-cols-4 lg:divide-x lg:divide-y-0">
             <div className="p-4">
-              <div className="caption-mono text-[10px] font-semibold uppercase text-[#767676] dark:text-[#aaaaaa]">
+              <div className="caption-mono text-[10px] font-semibold uppercase text-[#596870] dark:text-[#8fa3ad]">
                 TOTAL REKAMAN DIANALISIS
               </div>
-              <div className="mt-2 font-mono tabular-nums text-2xl font-normal tracking-[-0.02em] text-[#1e2124] dark:text-white">
+              <div className="mt-2 font-mono tabular-nums text-2xl font-normal tracking-[-0.02em] text-[#16242d] dark:text-[#edf3f5]">
                 {stats.total.toLocaleString('id-ID')}
               </div>
-              <div className="mt-0.5 text-[11px] text-[#767676] dark:text-[#aaaaaa]">
+              <div className="mt-0.5 text-[11px] text-[#596870] dark:text-[#8fa3ad]">
                 {source === 'default-dataset' ? 'Partisi test Kaggle' : 'Arsip Google Drive Anda'}
               </div>
             </div>
 
             <div className="p-4">
-              <div className="caption-mono flex items-center gap-1.5 text-[10px] font-semibold uppercase text-[#767676] dark:text-[#aaaaaa]">
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#2b5945] dark:text-[#5eb88e]" strokeWidth={1.75} />
+              <div className="caption-mono flex items-center gap-1.5 text-[10px] font-semibold uppercase text-[#596870] dark:text-[#8fa3ad]">
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#2b5945] dark:text-[#5bf4e6]" strokeWidth={1.75} />
                 <span>KONSENSUS 3 MODEL</span>
               </div>
-              <div className="mt-2 font-mono tabular-nums text-2xl font-normal tracking-[-0.02em] text-[#2b5945] dark:text-[#5eb88e]">
+              <div className="mt-2 font-mono tabular-nums text-2xl font-normal tracking-[-0.02em] text-[#2b5945] dark:text-[#5bf4e6]">
                 {stats.consensusPct !== null
                   ? `${formatDecimalId(stats.consensusPct, 2)}%`
                   : '—'}
               </div>
-              <div className="mt-0.5 font-mono tabular-nums text-[11px] text-[#767676] dark:text-[#aaaaaa]">
+              <div className="mt-0.5 font-mono tabular-nums text-[11px] text-[#596870] dark:text-[#8fa3ad]">
                 {stats.compareCount > 0
                   ? `${stats.unanimousCount} dari ${stats.compareCount} uji komparasi`
                   : 'Belum ada uji komparasi'}
@@ -489,15 +489,15 @@ export function RingkasanPage() {
             </div>
 
             <div className="p-4">
-              <div className="caption-mono text-[10px] font-semibold uppercase text-[#767676] dark:text-[#aaaaaa]">
+              <div className="caption-mono text-[10px] font-semibold uppercase text-[#596870] dark:text-[#8fa3ad]">
                 AKURASI (BERLABEL GT)
               </div>
-              <div className="mt-2 font-mono tabular-nums text-2xl font-normal tracking-[-0.02em] text-[#1e2124] dark:text-white">
+              <div className="mt-2 font-mono tabular-nums text-2xl font-normal tracking-[-0.02em] text-[#16242d] dark:text-[#edf3f5]">
                 {stats.accuracyPct !== null
                   ? `${formatDecimalId(stats.accuracyPct, 2)}%`
                   : '—'}
               </div>
-              <div className="mt-0.5 font-mono tabular-nums text-[11px] text-[#767676] dark:text-[#aaaaaa]">
+              <div className="mt-0.5 font-mono tabular-nums text-[11px] text-[#596870] dark:text-[#8fa3ad]">
                 {stats.labeledCount > 0
                   ? `${stats.correctCount}/${stats.labeledCount} tepat sasaran`
                   : 'Belum ada label ground truth'}
@@ -505,16 +505,16 @@ export function RingkasanPage() {
             </div>
 
             <div className="p-4">
-              <div className="caption-mono flex items-center gap-1.5 text-[10px] font-semibold uppercase text-[#767676] dark:text-[#aaaaaa]">
-                <Clock className="h-3.5 w-3.5 text-[#1e2124] dark:text-white" strokeWidth={1.75} />
+              <div className="caption-mono flex items-center gap-1.5 text-[10px] font-semibold uppercase text-[#596870] dark:text-[#8fa3ad]">
+                <Clock className="h-3.5 w-3.5 text-[#16242d] dark:text-[#edf3f5]" strokeWidth={1.75} />
                 <span>RATA-RATA TERCEPAT</span>
               </div>
-              <div className="mt-2 font-mono tabular-nums text-2xl font-normal tracking-[-0.02em] text-[#1e2124] dark:text-white">
+              <div className="mt-2 font-mono tabular-nums text-2xl font-normal tracking-[-0.02em] text-[#16242d] dark:text-[#edf3f5]">
                 {stats.fastestModel?.avgLatencyMs != null
                   ? `${formatDecimalId(stats.fastestModel.avgLatencyMs, 2)} ms`
                   : '—'}
               </div>
-              <div className="mt-0.5 text-[11px] text-[#767676] dark:text-[#aaaaaa]">
+              <div className="mt-0.5 text-[11px] text-[#596870] dark:text-[#8fa3ad]">
                 {stats.fastestModel ? stats.fastestModel.spec.displayName : 'Menunggu data'}
               </div>
             </div>
@@ -523,12 +523,12 @@ export function RingkasanPage() {
           {/* Class Distribution + Efficiency Comparison */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             {/* Class Distribution (Interactive Click Drill-Down) */}
-            <section className="rounded-[2px] border border-[#d4d4d4] bg-[#f7f7f7] p-5 dark:border-white/15 dark:bg-[#181a1e]">
+            <section className="rounded-[2px] border border-[#dfd6c3] bg-[#f3eee2] p-5 dark:border-[#c8a86b]/20 dark:bg-[#0c141a]">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="caption-mono text-[10px] font-semibold uppercase text-[#767676] dark:text-[#aaaaaa]">
+                <h3 className="caption-mono text-[10px] font-semibold uppercase text-[#596870] dark:text-[#8fa3ad]">
                   DISTRIBUSI PREDIKSI 3 KELAS
                 </h3>
-                <span className="text-[10px] font-medium text-[#2b5945] dark:text-[#5eb88e]">
+                <span className="text-[10px] font-medium text-[#2b5945] dark:text-[#5bf4e6]">
                   Klik rincian
                 </span>
               </div>
@@ -542,23 +542,23 @@ export function RingkasanPage() {
                       key={cls}
                       type="button"
                       onClick={() => setDetailModal({ type: 'class', selectedClass: cls })}
-                      className="group block w-full cursor-pointer rounded-[4px] border border-transparent px-2.5 py-2 text-left transition-colors hover:border-[#aaaaaa] hover:bg-white dark:hover:border-white/25 dark:hover:bg-[#25292e]"
+                      className="group block w-full cursor-pointer rounded-[4px] border border-transparent px-2.5 py-2 text-left transition-colors hover:border-[#c5b694] hover:bg-white dark:hover:border-white/25 dark:hover:bg-[#15232d]"
                       title={`Klik untuk melihat rincian prediksi kelas ${cls} per model`}
                     >
                       <div className="mb-1.5 flex items-center justify-between text-xs">
-                        <span className="inline-flex items-center gap-1 font-semibold text-[#1e2124] dark:text-white">
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#16242d] dark:text-[#edf3f5]">
                           <span>{cls}</span>
                           <ChevronRight
-                            className="h-3.5 w-3.5 text-[#767676] transition-transform group-hover:translate-x-0.5 dark:text-[#aaaaaa]"
+                            className="h-3.5 w-3.5 text-[#596870] transition-transform group-hover:translate-x-0.5 dark:text-[#8fa3ad]"
                             strokeWidth={1.75}
                           />
                         </span>
-                        <span className="font-mono tabular-nums text-[#767676] dark:text-[#aaaaaa]">
-                          <strong className="text-[#1e2124] dark:text-white">{count}</strong> (
+                        <span className="font-mono tabular-nums text-[#596870] dark:text-[#8fa3ad]">
+                          <strong className="text-[#16242d] dark:text-[#edf3f5]">{count}</strong> (
                           {formatDecimalId(pct, 2)}%)
                         </span>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#e5e5e5] dark:bg-white/10">
+                      <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#e4dccb] dark:bg-white/10">
                         <div
                           className={`h-full transition-all duration-500 ${style.barColor}`}
                           style={{ width: `${Math.min(100, pct)}%` }}
@@ -571,16 +571,16 @@ export function RingkasanPage() {
             </section>
 
             {/* Average Latency & Weight Size Comparison */}
-            <section className="overflow-hidden rounded-[2px] border border-[#d4d4d4] bg-[#f7f7f7] dark:border-white/15 dark:bg-[#181a1e] lg:col-span-2">
-              <div className="grid h-full grid-cols-1 divide-y divide-[#d4d4d4] dark:divide-white/15 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+            <section className="overflow-hidden rounded-[2px] border border-[#dfd6c3] bg-[#f3eee2] dark:border-[#c8a86b]/20 dark:bg-[#0c141a] lg:col-span-2">
+              <div className="grid h-full grid-cols-1 divide-y divide-[#dfd6c3] dark:divide-[#c8a86b]/20 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
                 {/* Avg Latency (Interactive Click Drill-Down) */}
                 <div className="p-5">
                   <div className="mb-3 flex items-center justify-between gap-2">
-                    <div className="caption-mono flex items-center gap-1.5 text-[10px] font-semibold uppercase text-[#767676] dark:text-[#aaaaaa]">
-                      <Clock className="h-3.5 w-3.5 text-[#2b5945] dark:text-[#5eb88e]" strokeWidth={1.75} />
+                    <div className="caption-mono flex items-center gap-1.5 text-[10px] font-semibold uppercase text-[#596870] dark:text-[#8fa3ad]">
+                      <Clock className="h-3.5 w-3.5 text-[#2b5945] dark:text-[#5bf4e6]" strokeWidth={1.75} />
                       <span>RATA-RATA LATENSI (MS)</span>
                     </div>
-                    <span className="whitespace-nowrap text-[10px] font-medium text-[#2b5945] dark:text-[#5eb88e]">
+                    <span className="whitespace-nowrap text-[10px] font-medium text-[#2b5945] dark:text-[#5bf4e6]">
                       Klik rincian
                     </span>
                   </div>
@@ -599,22 +599,22 @@ export function RingkasanPage() {
                           onClick={() =>
                             setDetailModal({ type: 'latency', selectedModel: m.spec.key })
                           }
-                          className="group block w-full cursor-pointer rounded-[4px] border border-transparent px-2.5 py-2 text-left transition-colors hover:border-[#aaaaaa] hover:bg-white dark:hover:border-white/25 dark:hover:bg-[#25292e]"
+                          className="group block w-full cursor-pointer rounded-[4px] border border-transparent px-2.5 py-2 text-left transition-colors hover:border-[#c5b694] hover:bg-white dark:hover:border-white/25 dark:hover:bg-[#15232d]"
                           title={`Klik untuk melihat rincian statistik latensi ${m.spec.displayName}`}
                         >
                           <div className="mb-1.5 flex items-center justify-between text-xs">
-                            <span className="inline-flex items-center gap-1 font-semibold text-[#1e2124] dark:text-white">
+                            <span className="inline-flex items-center gap-1 font-semibold text-[#16242d] dark:text-[#edf3f5]">
                               <span>{m.spec.displayName}</span>
                               <ChevronRight
-                                className="h-3.5 w-3.5 text-[#767676] transition-transform group-hover:translate-x-0.5 dark:text-[#aaaaaa]"
+                                className="h-3.5 w-3.5 text-[#596870] transition-transform group-hover:translate-x-0.5 dark:text-[#8fa3ad]"
                                 strokeWidth={1.75}
                               />
                             </span>
                             <span
                               className={`font-mono tabular-nums ${
                                 isFastest
-                                  ? 'font-semibold text-[#2b5945] dark:text-[#5eb88e]'
-                                  : 'text-[#767676] dark:text-[#aaaaaa]'
+                                  ? 'font-semibold text-[#2b5945] dark:text-[#5bf4e6]'
+                                  : 'text-[#596870] dark:text-[#8fa3ad]'
                               }`}
                             >
                               {m.avgLatencyMs !== null
@@ -622,10 +622,10 @@ export function RingkasanPage() {
                                 : '—'}
                             </span>
                           </div>
-                          <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#e5e5e5] dark:bg-white/10">
+                          <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#e4dccb] dark:bg-white/10">
                             <div
                               className={`h-full transition-all duration-500 ${
-                                isFastest ? 'bg-[#1e2124] dark:bg-white' : 'bg-[#aaaaaa] dark:bg-white/30'
+                                isFastest ? 'bg-[#162731] dark:bg-white' : 'bg-[#aaaaaa] dark:bg-white/30'
                               }`}
                               style={{ width: `${widthPct}%` }}
                             />
@@ -638,8 +638,8 @@ export function RingkasanPage() {
 
                 {/* Weight Size (MB) */}
                 <div className="p-5">
-                  <div className="caption-mono mb-4 flex items-center gap-1.5 text-[10px] font-semibold uppercase text-[#767676] dark:text-[#aaaaaa]">
-                    <HardDrive className="h-3.5 w-3.5 text-[#1e2124] dark:text-white" strokeWidth={1.75} />
+                  <div className="caption-mono mb-4 flex items-center gap-1.5 text-[10px] font-semibold uppercase text-[#596870] dark:text-[#8fa3ad]">
+                    <HardDrive className="h-3.5 w-3.5 text-[#16242d] dark:text-[#edf3f5]" strokeWidth={1.75} />
                     <span>UKURAN BOBOT MODEL (MB)</span>
                   </div>
                   <div className="space-y-3.5">
@@ -650,23 +650,23 @@ export function RingkasanPage() {
                       return (
                         <div key={m.spec.key}>
                           <div className="mb-1 flex items-center justify-between text-xs">
-                            <span className="font-semibold text-[#1e2124] dark:text-white">
+                            <span className="font-semibold text-[#16242d] dark:text-[#edf3f5]">
                               {m.spec.displayName}
                             </span>
                             <span
                               className={`font-mono tabular-nums ${
                                 isLightest
-                                  ? 'font-semibold text-[#2b5945] dark:text-[#5eb88e]'
-                                  : 'text-[#767676] dark:text-[#aaaaaa]'
+                                  ? 'font-semibold text-[#2b5945] dark:text-[#5bf4e6]'
+                                  : 'text-[#596870] dark:text-[#8fa3ad]'
                               }`}
                             >
                               {m.sizeMb !== null ? `${formatDecimalId(m.sizeMb, 2)} MB` : '—'}
                             </span>
                           </div>
-                          <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#e5e5e5] dark:bg-white/10">
+                          <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#e4dccb] dark:bg-white/10">
                             <div
                               className={`h-full transition-all duration-500 ${
-                                isLightest ? 'bg-[#1e2124] dark:bg-white' : 'bg-[#aaaaaa] dark:bg-white/30'
+                                isLightest ? 'bg-[#162731] dark:bg-white' : 'bg-[#aaaaaa] dark:bg-white/30'
                               }`}
                               style={{ width: `${widthPct}%` }}
                             />
@@ -681,22 +681,22 @@ export function RingkasanPage() {
           </div>
 
           {/* Technical Specification & Measured Performance Table */}
-          <section className="overflow-hidden rounded-[2px] border border-[#d4d4d4] bg-white dark:border-white/15 dark:bg-[#1e2124]">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d4d4d4] bg-[#f7f7f7] px-5 py-3.5 dark:border-white/15 dark:bg-[#181a1e]">
+          <section className="overflow-hidden rounded-[2px] border border-[#dfd6c3] bg-[#fbf9f4] dark:border-[#c8a86b]/20 dark:bg-[#101a21]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c3] bg-[#f3eee2] px-5 py-3.5 dark:border-[#c8a86b]/20 dark:bg-[#0c141a]">
               <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-[#2b5945] dark:bg-[#5eb88e]" />
-                <h3 className="caption-mono text-[10px] font-semibold uppercase text-[#1e2124] dark:text-white">
+                <span className="h-2 w-2 rounded-full bg-[#2b5945] dark:bg-[#5bf4e6]" />
+                <h3 className="caption-mono text-[10px] font-semibold uppercase text-[#16242d] dark:text-[#edf3f5]">
                   SPESIFIKASI TEKNIS &amp; PERFORMA 3 ARSITEKTUR CNN
                 </h3>
               </div>
-              <span className="font-mono text-[11px] text-[#767676] dark:text-[#aaaaaa]">
+              <span className="font-mono text-[11px] text-[#596870] dark:text-[#8fa3ad]">
                 Uji McNemar Bab IV: p &gt; 0,05 (setara secara statistik)
               </span>
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] border-collapse text-left text-xs">
-                <thead className="border-b border-[#aaaaaa] bg-[#f7f7f7] text-[10px] font-semibold uppercase tracking-wide text-[#767676] dark:border-white/25 dark:bg-[#181a1e] dark:text-[#aaaaaa]">
+                <thead className="border-b border-[#c5b694] bg-[#f3eee2] text-[10px] font-semibold uppercase tracking-wide text-[#596870] dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#8fa3ad]">
                   <tr>
                     <th className="whitespace-nowrap px-4 py-2.5">Arsitektur &amp; Paradigma</th>
                     <th className="whitespace-nowrap px-4 py-2.5">Lapisan Klasifikasi</th>
@@ -707,44 +707,44 @@ export function RingkasanPage() {
                     <th className="whitespace-nowrap px-4 py-2.5 text-right">Akurasi GT</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#e5e5e5] bg-white dark:divide-white/10 dark:bg-[#1e2124]">
+                <tbody className="divide-y divide-[#e8e0cf] bg-[#fbf9f4] dark:divide-[#c8a86b]/15 dark:bg-[#101a21]">
                   {stats.perModel.map((m) => (
                     <tr
                       key={m.spec.key}
-                      className="transition-colors hover:bg-[#f7f7f7] dark:hover:bg-[#25292e]"
+                      className="transition-colors hover:bg-[#f3eee2] dark:hover:bg-[#15232d]"
                     >
                       <td className="px-4 py-3">
-                        <div className="flex items-center gap-1.5 font-semibold text-[#1e2124] dark:text-white">
+                        <div className="flex items-center gap-1.5 font-semibold text-[#16242d] dark:text-[#edf3f5]">
                           <span>{m.spec.displayName}</span>
                           {m.spec.isDefault && (
-                            <span className="inline-flex items-center gap-1 rounded-[2px] border border-[#aaaaaa]/70 bg-[#f7f7f7] px-1.5 text-[10px] font-medium text-[#1e2124] dark:border-white/20 dark:bg-[#25292e] dark:text-white">
-                              <span className="h-1.5 w-1.5 rounded-full bg-[#2b5945] dark:bg-[#5eb88e]" />
+                            <span className="inline-flex items-center gap-1 rounded-[2px] border border-[#c5b694]/70 bg-[#f3eee2] px-1.5 text-[10px] font-medium text-[#16242d] dark:border-[#c8a86b]/30 dark:bg-[#15232d] dark:text-[#edf3f5]">
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#2b5945] dark:bg-[#5bf4e6]" />
                               Default
                             </span>
                           )}
                         </div>
-                        <div className="mt-0.5 text-[11px] text-[#767676] dark:text-[#aaaaaa]">
+                        <div className="mt-0.5 text-[11px] text-[#596870] dark:text-[#8fa3ad]">
                           {m.spec.paradigm}
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[#1e2124] dark:text-white">
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[#16242d] dark:text-[#edf3f5]">
                         {m.spec.classifierHead}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[#1e2124] dark:text-white">
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[#16242d] dark:text-[#edf3f5]">
                         {m.spec.targetLayer}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-mono tabular-nums text-[#1e2124] dark:text-white">
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-mono tabular-nums text-[#16242d] dark:text-[#edf3f5]">
                         {m.paramsM !== null ? `${formatDecimalId(m.paramsM, 2)} Juta` : '—'}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-mono tabular-nums text-[#1e2124] dark:text-white">
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-mono tabular-nums text-[#16242d] dark:text-[#edf3f5]">
                         {m.sizeMb !== null ? `${formatDecimalId(m.sizeMb, 2)} MB` : '—'}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-mono tabular-nums font-semibold text-[#2b5945] dark:text-[#5eb88e]">
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-mono tabular-nums font-semibold text-[#2b5945] dark:text-[#5bf4e6]">
                         {m.avgLatencyMs !== null
                           ? `${formatDecimalId(m.avgLatencyMs, 2)} ms`
                           : '—'}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-mono tabular-nums font-semibold text-[#1e2124] dark:text-white">
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-mono tabular-nums font-semibold text-[#16242d] dark:text-[#edf3f5]">
                         {m.modelAccPct !== null ? `${formatDecimalId(m.modelAccPct, 2)}%` : '—'}
                       </td>
                     </tr>
@@ -759,25 +759,25 @@ export function RingkasanPage() {
       {/* ==================== MODAL DETAIL DISTRIBUSI PREDIKSI PER MODEL ==================== */}
       {detailModal?.type === 'class' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d0f11]/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#080f14]/75 p-4"
           role="dialog"
           aria-modal="true"
           aria-label={`Rincian Prediksi Kelas ${detailModal.selectedClass}`}
           onClick={() => setDetailModal(null)}
         >
           <div
-            className="w-full max-w-xl overflow-hidden rounded-[2px] border border-[#aaaaaa] bg-white shadow-[0_12px_36px_rgba(0,0,0,0.22)] dark:border-white/25 dark:bg-[#1e2124]"
+            className="w-full max-w-xl overflow-hidden rounded-[2px] border border-[#c5b694] bg-[#fbf9f4] shadow-[0_12px_36px_rgba(0,0,0,0.22)] dark:border-[#c8a86b]/40 dark:bg-[#101a21]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-start justify-between gap-3 border-b border-[#d4d4d4] bg-[#f7f7f7] px-5 py-3.5 dark:border-white/15 dark:bg-[#181a1e]">
+            <div className="flex items-start justify-between gap-3 border-b border-[#dfd6c3] bg-[#f3eee2] px-5 py-3.5 dark:border-[#c8a86b]/20 dark:bg-[#0c141a]">
               <div className="flex items-center gap-2">
-                <BarChart3 className="h-4 w-4 shrink-0 text-[#2b5945] dark:text-[#5eb88e]" strokeWidth={1.75} />
+                <BarChart3 className="h-4 w-4 shrink-0 text-[#2b5945] dark:text-[#5bf4e6]" strokeWidth={1.75} />
                 <div>
-                  <h3 className="text-sm font-semibold text-[#1e2124] dark:text-white">
+                  <h3 className="text-sm font-semibold text-[#16242d] dark:text-[#edf3f5]">
                     Rincian Prediksi per Model — Kelas {detailModal.selectedClass}
                   </h3>
-                  <p className="text-[11px] text-[#767676] dark:text-[#aaaaaa]">
+                  <p className="text-[11px] text-[#596870] dark:text-[#8fa3ad]">
                     Sumber:{' '}
                     {source === 'default-dataset'
                       ? 'Dataset Uji Default (Test Kaggle)'
@@ -789,14 +789,14 @@ export function RingkasanPage() {
                 type="button"
                 onClick={() => setDetailModal(null)}
                 aria-label="Tutup rincian prediksi"
-                className="rounded-[4px] p-1 text-[#767676] hover:bg-white hover:text-[#1e2124] dark:text-[#aaaaaa] dark:hover:bg-white/10 dark:hover:text-white"
+                className="rounded-[4px] p-1 text-[#596870] hover:bg-white hover:text-[#16242d] dark:text-[#8fa3ad] dark:hover:bg-white/10 dark:hover:text-white"
               >
                 <X className="h-4 w-4" strokeWidth={1.75} />
               </button>
             </div>
 
             {/* Class Switcher Tabs */}
-            <div className="border-b border-[#d4d4d4] px-5 py-2.5 dark:border-white/15">
+            <div className="border-b border-[#dfd6c3] px-5 py-2.5 dark:border-[#c8a86b]/20">
               <div className="flex flex-wrap items-center gap-1.5">
                 {CLASS_ORDER.map((cls) => {
                   const active = detailModal.selectedClass === cls;
@@ -808,8 +808,8 @@ export function RingkasanPage() {
                       onClick={() => setDetailModal({ type: 'class', selectedClass: cls })}
                       className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-[4px] border px-3 text-xs font-medium transition-colors ${
                         active
-                          ? 'border-[#1e2124] bg-white text-[#1e2124] dark:border-white dark:bg-[#25292e] dark:text-white'
-                          : 'border-transparent bg-[#f7f7f7] text-[#767676] hover:text-[#1e2124] dark:bg-[#181a1e] dark:text-[#aaaaaa] dark:hover:text-white'
+                          ? 'border-[#162731] bg-[#fbf9f4] text-[#16242d] dark:border-[#e9dfc8] dark:bg-[#15232d] dark:text-[#edf3f5]'
+                          : 'border-transparent bg-[#f3eee2] text-[#596870] hover:text-[#16242d] dark:bg-[#0c141a] dark:text-[#8fa3ad] dark:hover:text-white'
                       }`}
                     >
                       <span className={`h-2 w-2 rounded-full ${clsStyle.barColor}`} />
@@ -826,14 +826,14 @@ export function RingkasanPage() {
             {/* Body */}
             <div className="space-y-4 p-5">
               {/* Summary Strip */}
-              <div className="grid grid-cols-3 divide-x divide-[#d4d4d4] rounded-[2px] border border-[#d4d4d4] bg-[#f7f7f7] text-xs dark:divide-white/15 dark:border-white/15 dark:bg-[#181a1e]">
+              <div className="grid grid-cols-3 divide-x divide-[#dfd6c3] rounded-[2px] border border-[#dfd6c3] bg-[#f3eee2] text-xs dark:divide-[#c8a86b]/20 dark:border-[#c8a86b]/20 dark:bg-[#0c141a]">
                 <div className="p-3">
-                  <div className="text-[10px] font-medium uppercase tracking-wide text-[#767676] dark:text-[#aaaaaa]">
+                  <div className="text-[10px] font-medium uppercase tracking-wide text-[#596870] dark:text-[#8fa3ad]">
                     Prediksi Konsensus
                   </div>
-                  <div className="mt-0.5 font-mono tabular-nums text-base font-semibold text-[#1e2124] dark:text-white">
+                  <div className="mt-0.5 font-mono tabular-nums text-base font-semibold text-[#16242d] dark:text-[#edf3f5]">
                     {stats.classCounts[detailModal.selectedClass]}
-                    <span className="ml-1 text-[11px] font-normal text-[#767676] dark:text-[#aaaaaa]">
+                    <span className="ml-1 text-[11px] font-normal text-[#596870] dark:text-[#8fa3ad]">
                       (
                       {formatDecimalId(
                         stats.total > 0
@@ -846,18 +846,18 @@ export function RingkasanPage() {
                   </div>
                 </div>
                 <div className="p-3">
-                  <div className="text-[10px] font-medium uppercase tracking-wide text-[#767676] dark:text-[#aaaaaa]">
+                  <div className="text-[10px] font-medium uppercase tracking-wide text-[#596870] dark:text-[#8fa3ad]">
                     Sepakat 3/3 Model
                   </div>
-                  <div className="mt-0.5 font-mono tabular-nums text-base font-semibold text-[#2b5945] dark:text-[#5eb88e]">
+                  <div className="mt-0.5 font-mono tabular-nums text-base font-semibold text-[#2b5945] dark:text-[#5bf4e6]">
                     {stats.unanimousByClass[detailModal.selectedClass]}
                   </div>
                 </div>
                 <div className="p-3">
-                  <div className="text-[10px] font-medium uppercase tracking-wide text-[#767676] dark:text-[#aaaaaa]">
+                  <div className="text-[10px] font-medium uppercase tracking-wide text-[#596870] dark:text-[#8fa3ad]">
                     Ground Truth Aktual
                   </div>
-                  <div className="mt-0.5 font-mono tabular-nums text-base font-semibold text-[#1e2124] dark:text-white">
+                  <div className="mt-0.5 font-mono tabular-nums text-base font-semibold text-[#16242d] dark:text-[#edf3f5]">
                     {stats.labeledCount > 0 ? stats.gtClassCounts[detailModal.selectedClass] : '—'}
                   </div>
                 </div>
@@ -865,7 +865,7 @@ export function RingkasanPage() {
 
               {/* Per-Model Prediction Breakdown */}
               <div className="space-y-2.5">
-                <div className="caption-mono text-[10px] font-semibold uppercase text-[#767676] dark:text-[#aaaaaa]">
+                <div className="caption-mono text-[10px] font-semibold uppercase text-[#596870] dark:text-[#8fa3ad]">
                   JUMLAH CITRA DIPREDIKSI {detailModal.selectedClass.toUpperCase()} PER ARSITEKTUR
                 </div>
                 {stats.perModel.map((m) => {
@@ -880,38 +880,38 @@ export function RingkasanPage() {
                   return (
                     <div
                       key={m.spec.key}
-                      className="rounded-[2px] border border-[#d4d4d4] bg-white p-3 dark:border-white/15 dark:bg-[#181a1e]"
+                      className="rounded-[2px] border border-[#dfd6c3] bg-[#fbf9f4] p-3 dark:border-[#c8a86b]/20 dark:bg-[#0c141a]"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div className="flex items-center gap-1.5">
-                          <span className="font-semibold text-[#1e2124] dark:text-white">
+                          <span className="font-semibold text-[#16242d] dark:text-[#edf3f5]">
                             {m.spec.displayName}
                           </span>
-                          <span className="font-mono tabular-nums text-[10px] text-[#767676] dark:text-[#aaaaaa]">
+                          <span className="font-mono tabular-nums text-[10px] text-[#596870] dark:text-[#8fa3ad]">
                             (dari {m.samplesCount} uji)
                           </span>
                         </div>
                         <div className="font-mono tabular-nums text-xs">
-                          <strong className="text-sm text-[#1e2124] dark:text-white">
+                          <strong className="text-sm text-[#16242d] dark:text-[#edf3f5]">
                             {detail.count}
                           </strong>{' '}
-                          <span className="text-[#767676] dark:text-[#aaaaaa]">
+                          <span className="text-[#596870] dark:text-[#8fa3ad]">
                             citra ({formatDecimalId(sharePct, 2)}%)
                           </span>
                         </div>
                       </div>
 
-                      <div className="mt-2 h-2 w-full overflow-hidden rounded-[2px] bg-[#e5e5e5] dark:bg-white/10">
+                      <div className="mt-2 h-2 w-full overflow-hidden rounded-[2px] bg-[#e4dccb] dark:bg-white/10">
                         <div
                           className={`h-full transition-all duration-300 ${clsStyle.barColor}`}
                           style={{ width: `${Math.min(100, sharePct)}%` }}
                         />
                       </div>
 
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums text-[11px] text-[#767676] dark:text-[#aaaaaa]">
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums text-[11px] text-[#596870] dark:text-[#8fa3ad]">
                         <span>
                           Rata-rata keyakinan:{' '}
-                          <strong className="text-[#1e2124] dark:text-white">
+                          <strong className="text-[#16242d] dark:text-[#edf3f5]">
                             {detail.avgConfidence !== null
                               ? `${formatDecimalId(detail.avgConfidence, 2)}%`
                               : '—'}
@@ -920,7 +920,7 @@ export function RingkasanPage() {
                         {detail.labeledCount > 0 && precisionPct !== null && (
                           <span>
                             Tepat GT:{' '}
-                            <strong className="text-[#2b5945] dark:text-[#5eb88e]">
+                            <strong className="text-[#2b5945] dark:text-[#5bf4e6]">
                               {detail.correctCount}/{detail.labeledCount}
                             </strong>{' '}
                             ({formatDecimalId(precisionPct, 2)}%)
@@ -933,11 +933,11 @@ export function RingkasanPage() {
               </div>
             </div>
 
-            <div className="flex justify-end border-t border-[#d4d4d4] bg-[#f7f7f7] px-5 py-3 dark:border-white/15 dark:bg-[#181a1e]">
+            <div className="flex justify-end border-t border-[#dfd6c3] bg-[#f3eee2] px-5 py-3 dark:border-[#c8a86b]/20 dark:bg-[#0c141a]">
               <button
                 type="button"
                 onClick={() => setDetailModal(null)}
-                className="min-h-[36px] rounded-[4px] border border-[#aaaaaa] bg-white px-4 text-xs font-medium text-[#1e2124] transition-colors hover:bg-[#f7f7f7] dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:bg-white/10"
+                className="min-h-[36px] rounded-[4px] border border-[#c5b694] bg-[#fbf9f4] px-4 text-xs font-medium text-[#16242d] transition-colors hover:bg-[#f3eee2] dark:border-[#c8a86b]/40 dark:bg-transparent dark:text-[#edf3f5] dark:hover:bg-white/10"
               >
                 Tutup
               </button>
@@ -949,25 +949,25 @@ export function RingkasanPage() {
       {/* ==================== MODAL DETAIL LATENSI INFERENSI PER MODEL ==================== */}
       {detailModal?.type === 'latency' && activeLatencyModel && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d0f11]/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#080f14]/75 p-4"
           role="dialog"
           aria-modal="true"
           aria-label={`Rincian Latensi Inferensi ${activeLatencyModel.spec.displayName}`}
           onClick={() => setDetailModal(null)}
         >
           <div
-            className="w-full max-w-xl overflow-hidden rounded-[2px] border border-[#aaaaaa] bg-white shadow-[0_12px_36px_rgba(0,0,0,0.22)] dark:border-white/25 dark:bg-[#1e2124]"
+            className="w-full max-w-xl overflow-hidden rounded-[2px] border border-[#c5b694] bg-[#fbf9f4] shadow-[0_12px_36px_rgba(0,0,0,0.22)] dark:border-[#c8a86b]/40 dark:bg-[#101a21]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-start justify-between gap-3 border-b border-[#d4d4d4] bg-[#f7f7f7] px-5 py-3.5 dark:border-white/15 dark:bg-[#181a1e]">
+            <div className="flex items-start justify-between gap-3 border-b border-[#dfd6c3] bg-[#f3eee2] px-5 py-3.5 dark:border-[#c8a86b]/20 dark:bg-[#0c141a]">
               <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 shrink-0 text-[#2b5945] dark:text-[#5eb88e]" strokeWidth={1.75} />
+                <Clock className="h-4 w-4 shrink-0 text-[#2b5945] dark:text-[#5bf4e6]" strokeWidth={1.75} />
                 <div>
-                  <h3 className="text-sm font-semibold text-[#1e2124] dark:text-white">
+                  <h3 className="text-sm font-semibold text-[#16242d] dark:text-[#edf3f5]">
                     Rincian Latensi Inferensi — {activeLatencyModel.spec.displayName}
                   </h3>
-                  <p className="text-[11px] text-[#767676] dark:text-[#aaaaaa]">
+                  <p className="text-[11px] text-[#596870] dark:text-[#8fa3ad]">
                     Dihitung dari {activeLatencyModel.samplesCount} pengukuran aktual (
                     {source === 'default-dataset' ? 'Dataset Uji Default' : 'Histori Saya'})
                   </p>
@@ -977,14 +977,14 @@ export function RingkasanPage() {
                 type="button"
                 onClick={() => setDetailModal(null)}
                 aria-label="Tutup rincian latensi"
-                className="rounded-[4px] p-1 text-[#767676] hover:bg-white hover:text-[#1e2124] dark:text-[#aaaaaa] dark:hover:bg-white/10 dark:hover:text-white"
+                className="rounded-[4px] p-1 text-[#596870] hover:bg-white hover:text-[#16242d] dark:text-[#8fa3ad] dark:hover:bg-white/10 dark:hover:text-white"
               >
                 <X className="h-4 w-4" strokeWidth={1.75} />
               </button>
             </div>
 
             {/* Model Switcher Tabs */}
-            <div className="border-b border-[#d4d4d4] px-5 py-2.5 dark:border-white/15">
+            <div className="border-b border-[#dfd6c3] px-5 py-2.5 dark:border-[#c8a86b]/20">
               <div className="flex flex-wrap items-center gap-1.5">
                 {stats.perModel.map((m) => {
                   const active = detailModal.selectedModel === m.spec.key;
@@ -995,8 +995,8 @@ export function RingkasanPage() {
                       onClick={() => setDetailModal({ type: 'latency', selectedModel: m.spec.key })}
                       className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-[4px] border px-3 text-xs font-medium transition-colors ${
                         active
-                          ? 'border-[#1e2124] bg-white text-[#1e2124] dark:border-white dark:bg-[#25292e] dark:text-white'
-                          : 'border-transparent bg-[#f7f7f7] text-[#767676] hover:text-[#1e2124] dark:bg-[#181a1e] dark:text-[#aaaaaa] dark:hover:text-white'
+                          ? 'border-[#162731] bg-[#fbf9f4] text-[#16242d] dark:border-[#e9dfc8] dark:bg-[#15232d] dark:text-[#edf3f5]'
+                          : 'border-transparent bg-[#f3eee2] text-[#596870] hover:text-[#16242d] dark:bg-[#0c141a] dark:text-[#8fa3ad] dark:hover:text-white'
                       }`}
                     >
                       <span>{m.spec.displayName}</span>
@@ -1044,16 +1044,16 @@ export function RingkasanPage() {
                 ].map((metric) => (
                   <div
                     key={metric.label}
-                    className="rounded-[2px] border border-[#d4d4d4] bg-[#f7f7f7] p-2.5 dark:border-white/15 dark:bg-[#181a1e]"
+                    className="rounded-[2px] border border-[#dfd6c3] bg-[#f3eee2] p-2.5 dark:border-[#c8a86b]/20 dark:bg-[#0c141a]"
                   >
-                    <div className="text-[10px] font-medium text-[#767676] dark:text-[#aaaaaa]">
+                    <div className="text-[10px] font-medium text-[#596870] dark:text-[#8fa3ad]">
                       {metric.label}
                     </div>
                     <div
                       className={`mt-1 whitespace-nowrap font-mono tabular-nums text-xs font-semibold ${
                         metric.accent
-                          ? 'text-[#2b5945] dark:text-[#5eb88e]'
-                          : 'text-[#1e2124] dark:text-white'
+                          ? 'text-[#2b5945] dark:text-[#5bf4e6]'
+                          : 'text-[#16242d] dark:text-[#edf3f5]'
                       }`}
                     >
                       {metric.val !== null ? `${formatDecimalId(metric.val, 2)} ms` : '—'}
@@ -1064,12 +1064,12 @@ export function RingkasanPage() {
 
               {/* Per-Class Latency Breakdown for Selected Model */}
               <div>
-                <div className="caption-mono mb-2 text-[10px] font-semibold uppercase text-[#767676] dark:text-[#aaaaaa]">
+                <div className="caption-mono mb-2 text-[10px] font-semibold uppercase text-[#596870] dark:text-[#8fa3ad]">
                   RATA-RATA LATENSI {activeLatencyModel.spec.displayName.toUpperCase()} PER KELAS
                 </div>
-                <div className="overflow-hidden rounded-[2px] border border-[#d4d4d4] dark:border-white/15">
+                <div className="overflow-hidden rounded-[2px] border border-[#dfd6c3] dark:border-[#c8a86b]/20">
                   <table className="w-full border-collapse text-left text-xs">
-                    <thead className="border-b border-[#aaaaaa] bg-[#f7f7f7] text-[10px] font-semibold uppercase tracking-wide text-[#767676] dark:border-white/25 dark:bg-[#181a1e] dark:text-[#aaaaaa]">
+                    <thead className="border-b border-[#c5b694] bg-[#f3eee2] text-[10px] font-semibold uppercase tracking-wide text-[#596870] dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#8fa3ad]">
                       <tr>
                         <th className="px-3 py-2">Kelas Prediksi</th>
                         <th className="px-3 py-2 text-right">Jumlah</th>
@@ -1077,27 +1077,27 @@ export function RingkasanPage() {
                         <th className="px-3 py-2 text-right">Min – Maks</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#e5e5e5] bg-white dark:divide-white/10 dark:bg-[#1e2124]">
+                    <tbody className="divide-y divide-[#e8e0cf] bg-[#fbf9f4] dark:divide-[#c8a86b]/15 dark:bg-[#101a21]">
                       {CLASS_ORDER.map((cls) => {
                         const clsStat = activeLatencyModel.latencyByClass[cls];
                         const clsStyle = CLASS_STYLE_MAP[cls];
                         return (
                           <tr key={cls}>
-                            <td className="px-3 py-2 font-medium text-[#1e2124] dark:text-white">
+                            <td className="px-3 py-2 font-medium text-[#16242d] dark:text-[#edf3f5]">
                               <span className="inline-flex items-center gap-1.5">
                                 <span className={`h-2 w-2 rounded-full ${clsStyle.barColor}`} />
                                 <span>{cls}</span>
                               </span>
                             </td>
-                            <td className="px-3 py-2 text-right font-mono tabular-nums text-[#767676] dark:text-[#aaaaaa]">
+                            <td className="px-3 py-2 text-right font-mono tabular-nums text-[#596870] dark:text-[#8fa3ad]">
                               {clsStat.count}
                             </td>
-                            <td className="px-3 py-2 text-right font-mono tabular-nums font-semibold text-[#1e2124] dark:text-white">
+                            <td className="px-3 py-2 text-right font-mono tabular-nums font-semibold text-[#16242d] dark:text-[#edf3f5]">
                               {clsStat.avgMs !== null
                                 ? `${formatDecimalId(clsStat.avgMs, 2)} ms`
                                 : '—'}
                             </td>
-                            <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-[11px] text-[#767676] dark:text-[#aaaaaa]">
+                            <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums text-[11px] text-[#596870] dark:text-[#8fa3ad]">
                               {clsStat.minMs !== null && clsStat.maxMs !== null
                                 ? `${formatDecimalId(clsStat.minMs, 2)} – ${formatDecimalId(clsStat.maxMs, 2)} ms`
                                 : '—'}
@@ -1112,12 +1112,12 @@ export function RingkasanPage() {
 
               {/* Compact 3-Model Comparison Table */}
               <div>
-                <div className="caption-mono mb-2 text-[10px] font-semibold uppercase text-[#767676] dark:text-[#aaaaaa]">
+                <div className="caption-mono mb-2 text-[10px] font-semibold uppercase text-[#596870] dark:text-[#8fa3ad]">
                   PERBANDINGAN LATENSI SELURUH MODEL
                 </div>
-                <div className="overflow-hidden rounded-[2px] border border-[#d4d4d4] dark:border-white/15">
+                <div className="overflow-hidden rounded-[2px] border border-[#dfd6c3] dark:border-[#c8a86b]/20">
                   <table className="w-full border-collapse text-left text-xs">
-                    <thead className="border-b border-[#aaaaaa] bg-[#f7f7f7] text-[10px] font-semibold uppercase tracking-wide text-[#767676] dark:border-white/25 dark:bg-[#181a1e] dark:text-[#aaaaaa]">
+                    <thead className="border-b border-[#c5b694] bg-[#f3eee2] text-[10px] font-semibold uppercase tracking-wide text-[#596870] dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#8fa3ad]">
                       <tr>
                         <th className="px-3 py-2">Model</th>
                         <th className="px-3 py-2 text-right">Rata-rata</th>
@@ -1125,7 +1125,7 @@ export function RingkasanPage() {
                         <th className="px-3 py-2 text-right">Rasio vs Tercepat</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#e5e5e5] bg-white dark:divide-white/10 dark:bg-[#1e2124]">
+                    <tbody className="divide-y divide-[#e8e0cf] bg-[#fbf9f4] dark:divide-[#c8a86b]/15 dark:bg-[#101a21]">
                       {stats.perModel.map((m) => {
                         const isSelected = m.spec.key === activeLatencyModel.spec.key;
                         const ratio =
@@ -1135,22 +1135,22 @@ export function RingkasanPage() {
                         return (
                           <tr
                             key={m.spec.key}
-                            className={isSelected ? 'bg-[#f7f7f7] dark:bg-[#25292e]' : undefined}
+                            className={isSelected ? 'bg-[#f3eee2] dark:bg-[#15232d]' : undefined}
                           >
-                            <td className="px-3 py-2 font-semibold text-[#1e2124] dark:text-white">
+                            <td className="px-3 py-2 font-semibold text-[#16242d] dark:text-[#edf3f5]">
                               {m.spec.displayName}
                             </td>
-                            <td className="px-3 py-2 text-right font-mono tabular-nums font-semibold text-[#2b5945] dark:text-[#5eb88e]">
+                            <td className="px-3 py-2 text-right font-mono tabular-nums font-semibold text-[#2b5945] dark:text-[#5bf4e6]">
                               {m.avgLatencyMs !== null
                                 ? `${formatDecimalId(m.avgLatencyMs, 2)} ms`
                                 : '—'}
                             </td>
-                            <td className="px-3 py-2 text-right font-mono tabular-nums text-[#767676] dark:text-[#aaaaaa]">
+                            <td className="px-3 py-2 text-right font-mono tabular-nums text-[#596870] dark:text-[#8fa3ad]">
                               {m.latencySummary.medianMs !== null
                                 ? `${formatDecimalId(m.latencySummary.medianMs, 2)} ms`
                                 : '—'}
                             </td>
-                            <td className="px-3 py-2 text-right font-mono tabular-nums text-[#1e2124] dark:text-white">
+                            <td className="px-3 py-2 text-right font-mono tabular-nums text-[#16242d] dark:text-[#edf3f5]">
                               {ratio !== null
                                 ? ratio <= 1.005
                                   ? '1,00× (Tercepat)'
@@ -1166,11 +1166,11 @@ export function RingkasanPage() {
               </div>
             </div>
 
-            <div className="flex justify-end border-t border-[#d4d4d4] bg-[#f7f7f7] px-5 py-3 dark:border-white/15 dark:bg-[#181a1e]">
+            <div className="flex justify-end border-t border-[#dfd6c3] bg-[#f3eee2] px-5 py-3 dark:border-[#c8a86b]/20 dark:bg-[#0c141a]">
               <button
                 type="button"
                 onClick={() => setDetailModal(null)}
-                className="min-h-[36px] rounded-[4px] border border-[#aaaaaa] bg-white px-4 text-xs font-medium text-[#1e2124] transition-colors hover:bg-[#f7f7f7] dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:bg-white/10"
+                className="min-h-[36px] rounded-[4px] border border-[#c5b694] bg-[#fbf9f4] px-4 text-xs font-medium text-[#16242d] transition-colors hover:bg-[#f3eee2] dark:border-[#c8a86b]/40 dark:bg-transparent dark:text-[#edf3f5] dark:hover:bg-white/10"
               >
                 Tutup
               </button>

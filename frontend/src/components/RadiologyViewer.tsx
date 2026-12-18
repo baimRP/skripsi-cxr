@@ -361,7 +361,7 @@ function SplitCurtainStage({
         onPointerCancel={handlePointerUp}
         onDoubleClick={handleDoubleClick}
         onKeyDown={handleKeyDown}
-        className={`relative aspect-square w-full touch-none select-none overflow-hidden rounded-[4px] border border-white/15 bg-[#0d0f11] focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+        className={`relative aspect-square w-full touch-none select-none overflow-hidden rounded-[4px] border border-white/15 bg-[#080f14] focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${
           dragMode === 'split' || isHoveringSplit
             ? 'cursor-ew-resize'
             : dragMode === 'pan'
@@ -418,16 +418,16 @@ function SplitCurtainStage({
         >
           <div
             className={`pointer-events-none mx-auto h-full transition-colors ${
-              dragMode === 'split' || isHoveringSplit ? 'w-0.5 bg-white' : 'w-px bg-white/80'
+              dragMode === 'split' || isHoveringSplit ? 'w-0.5 bg-[#fbf9f4]' : 'w-px bg-white/80'
             }`}
           />
           <div
             className={`pointer-events-none absolute top-1/2 left-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border transition-all duration-150 ${
               dragMode === 'split'
-                ? 'scale-110 border-white bg-white text-[#1e2124]'
+                ? 'scale-110 border-white bg-[#fbf9f4] text-[#16242d]'
                 : isHoveringSplit
-                  ? 'scale-105 border-white bg-[#1e2124] text-white'
-                  : 'border-white/80 bg-[#14171a]/95 text-white'
+                  ? 'scale-105 border-white bg-[#162731] text-white'
+                  : 'border-white/80 bg-[#0d171f]/95 text-white'
             }`}
           >
             <ChevronLeft className="-mr-0.5 h-3.5 w-3.5" strokeWidth={2} />
@@ -436,7 +436,7 @@ function SplitCurtainStage({
         </div>
 
         {/* Radiology HUD — Top Left */}
-        <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 space-y-0.5 rounded-[2px] border border-white/15 bg-[#14171a]/85 px-2 py-1 font-mono text-[10px] leading-tight text-[#dddddd]">
+        <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 space-y-0.5 rounded-[2px] border border-white/15 bg-[#0d171f]/85 px-2 py-1 font-mono text-[10px] leading-tight text-[#dddddd]">
           <div className="font-semibold text-white">
             {model.model_name.toUpperCase()} · {model.predicted_class.toUpperCase()}
           </div>
@@ -453,7 +453,7 @@ function SplitCurtainStage({
               type="button"
               data-no-drag="true"
               onClick={onResetViewport}
-              className="no-print inline-flex h-7 items-center gap-1 rounded-[4px] border border-white/60 bg-white px-2 font-mono tabular-nums text-[10px] font-semibold text-[#1e2124] transition-colors hover:bg-[#f7f7f7]"
+              className="no-print inline-flex h-7 items-center gap-1 rounded-[4px] border border-white/60 bg-[#fbf9f4] px-2 font-mono tabular-nums text-[10px] font-semibold text-[#16242d] transition-colors hover:bg-[#f3eee2]"
               title="Kembalikan perbesaran ke 1×"
             >
               <span>{formatFlexibleZoom(viewport.scale)}</span>
@@ -461,7 +461,7 @@ function SplitCurtainStage({
             </button>
           )}
           {!isZoomed && (
-            <div className="pointer-events-none rounded-[2px] border border-white/15 bg-[#14171a]/85 px-2 py-1 font-mono tabular-nums text-[10px] text-[#dddddd]">
+            <div className="pointer-events-none rounded-[2px] border border-white/15 bg-[#0d171f]/85 px-2 py-1 font-mono tabular-nums text-[10px] text-[#dddddd]">
               224×224
             </div>
           )}
@@ -469,7 +469,7 @@ function SplitCurtainStage({
             type="button"
             data-no-drag="true"
             onClick={onZoomLightbox}
-            className="no-print inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-white/25 bg-[#14171a]/90 text-white transition-colors hover:border-white hover:bg-white hover:text-[#1e2124]"
+            className="no-print inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-white/25 bg-[#0d171f]/90 text-white transition-colors hover:border-white hover:bg-white hover:text-[#16242d]"
             title="Perbesar di Lightbox"
             aria-label={`Perbesar citra ${model.model_name}`}
           >
@@ -478,10 +478,10 @@ function SplitCurtainStage({
         </div>
 
         {/* Radiology HUD — Bottom Left / Right */}
-        <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-20 rounded-[2px] border border-white/15 bg-[#14171a]/85 px-2 py-0.5 font-mono text-[10px] tracking-wide text-[#dddddd]">
+        <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-20 rounded-[2px] border border-white/15 bg-[#0d171f]/85 px-2 py-0.5 font-mono text-[10px] tracking-wide text-[#dddddd]">
           CXR ASLI
         </div>
-        <div className="pointer-events-none absolute right-2.5 bottom-2.5 z-20 rounded-[2px] border border-white/15 bg-[#14171a]/85 px-2 py-0.5 font-mono tabular-nums text-[10px] tracking-wide text-[#dddddd]">
+        <div className="pointer-events-none absolute right-2.5 bottom-2.5 z-20 rounded-[2px] border border-white/15 bg-[#0d171f]/85 px-2 py-0.5 font-mono tabular-nums text-[10px] tracking-wide text-[#dddddd]">
           GRAD-CAM · {settings.opacity}%
           {settings.thresholdPct > 0 ? ` · ≥${settings.thresholdPct}%` : ''}
         </div>
@@ -668,7 +668,7 @@ function SideBySideTile({
   };
 
   return (
-    <div className="group relative overflow-hidden rounded-[4px] border border-white/15 bg-[#0d0f11] transition-colors duration-150 hover:border-white/40">
+    <div className="group relative overflow-hidden rounded-[4px] border border-white/15 bg-[#080f14] transition-colors duration-150 hover:border-white/40">
       <div
         ref={tileRef}
         onPointerDown={handlePointerDown}
@@ -676,7 +676,7 @@ function SideBySideTile({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onDoubleClick={handleDoubleClick}
-        className={`relative block aspect-square w-full touch-none select-none overflow-hidden bg-[#0d0f11] ${
+        className={`relative block aspect-square w-full touch-none select-none overflow-hidden bg-[#080f14] ${
           isPanning ? 'cursor-grabbing' : isZoomed ? 'cursor-grab' : 'cursor-zoom-in'
         }`}
         title="Scroll atau klik ganda untuk zoom pada bagian yang diinginkan · Seret untuk menggeser"
@@ -705,7 +705,7 @@ function SideBySideTile({
         </div>
 
         {/* HUD Top Left */}
-        <div className="pointer-events-none absolute top-2 left-2 z-10 max-w-[68%] rounded-[2px] border border-white/15 bg-[#14171a]/85 px-2 py-1 text-left font-mono text-[10px] leading-tight text-[#dddddd]">
+        <div className="pointer-events-none absolute top-2 left-2 z-10 max-w-[68%] rounded-[2px] border border-white/15 bg-[#0d171f]/85 px-2 py-1 text-left font-mono text-[10px] leading-tight text-[#dddddd]">
           <div className="truncate font-semibold text-white">{hudTopLeft}</div>
           <div className="truncate text-[#aaaaaa]">{hudSubLeft}</div>
         </div>
@@ -718,14 +718,14 @@ function SideBySideTile({
               type="button"
               data-no-pan="true"
               onClick={onResetViewport}
-              className="no-print inline-flex items-center gap-1 rounded-[4px] border border-white/60 bg-white px-1.5 py-0.5 font-mono tabular-nums text-[10px] font-semibold text-[#1e2124] transition-colors hover:bg-[#f7f7f7]"
+              className="no-print inline-flex items-center gap-1 rounded-[4px] border border-white/60 bg-[#fbf9f4] px-1.5 py-0.5 font-mono tabular-nums text-[10px] font-semibold text-[#16242d] transition-colors hover:bg-[#f3eee2]"
               title="Reset zoom ke 1×"
             >
               <span>{formatFlexibleZoom(viewport.scale)}</span>
               <RotateCcw className="h-2.5 w-2.5" strokeWidth={1.75} />
             </button>
           ) : (
-            <span className="pointer-events-none rounded-[2px] border border-white/15 bg-[#14171a]/85 px-1.5 py-0.5 font-mono tabular-nums text-[10px] text-[#dddddd]">
+            <span className="pointer-events-none rounded-[2px] border border-white/15 bg-[#0d171f]/85 px-1.5 py-0.5 font-mono tabular-nums text-[10px] text-[#dddddd]">
               224×224
             </span>
           )}
@@ -737,7 +737,7 @@ function SideBySideTile({
           data-no-pan="true"
           onClick={onZoomLightbox}
           aria-label={`Perbesar ${hudTopLeft}`}
-          className="no-print absolute right-2 bottom-2 z-10 inline-flex items-center gap-1 rounded-[4px] border border-white/25 bg-[#14171a]/90 px-2 py-1 font-mono text-[10px] text-white transition-colors hover:border-white hover:bg-white hover:text-[#1e2124]"
+          className="no-print absolute right-2 bottom-2 z-10 inline-flex items-center gap-1 rounded-[4px] border border-white/25 bg-[#0d171f]/90 px-2 py-1 font-mono text-[10px] text-white transition-colors hover:border-white hover:bg-white hover:text-[#16242d]"
         >
           <Maximize2 className="h-3 w-3" strokeWidth={1.75} />
           <span>Perbesar</span>
@@ -879,14 +879,14 @@ export function RadiologyViewer({
   const isHotspotActive = settings.thresholdPct > 0;
 
   return (
-    <div className="overflow-hidden rounded-[2px] border border-white/15 bg-[#0d0f11]">
+    <div className="overflow-hidden rounded-[2px] border border-white/15 bg-[#080f14]">
       {/* Toolbar Row 1: View Mode / Compare Quick Pills + Opacity */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-2.5 border-b border-white/15 bg-[#14171a] px-3 py-2">
+      <div className="no-print flex flex-wrap items-center justify-between gap-2.5 border-b border-white/15 bg-[#0d171f] px-3 py-2">
         {mode === 'compare' ? (
           <div
             role="tablist"
             aria-label="Pilih Tampilan Model"
-            className="flex flex-wrap items-center gap-1 rounded-[3px] border border-white/15 bg-[#0d0f11] p-0.5"
+            className="flex flex-wrap items-center gap-1 rounded-[3px] border border-white/15 bg-[#080f14] p-0.5"
           >
             <button
               type="button"
@@ -895,7 +895,7 @@ export function RadiologyViewer({
               onClick={() => setCompareFocus('all')}
               className={`inline-flex min-h-[30px] items-center gap-1 whitespace-nowrap rounded-[3px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
                 compareFocus === 'all'
-                  ? 'bg-white text-[#1e2124]'
+                  ? 'bg-[#fbf9f4] text-[#16242d]'
                   : 'text-[#aaaaaa] hover:text-white'
               }`}
             >
@@ -915,7 +915,7 @@ export function RadiologyViewer({
                   onClick={() => setCompareFocus(key)}
                   className={`inline-flex min-h-[30px] items-center gap-1 whitespace-nowrap rounded-[3px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
                     active
-                      ? 'bg-white text-[#1e2124]'
+                      ? 'bg-[#fbf9f4] text-[#16242d]'
                       : 'text-[#aaaaaa] hover:text-white'
                   }`}
                 >
@@ -926,13 +926,13 @@ export function RadiologyViewer({
             })}
           </div>
         ) : (
-          <div className="flex items-center gap-1 rounded-[3px] border border-white/15 bg-[#0d0f11] p-0.5">
+          <div className="flex items-center gap-1 rounded-[3px] border border-white/15 bg-[#080f14] p-0.5">
             <button
               type="button"
               onClick={() => setSingleLayoutMode('split')}
               className={`inline-flex min-h-[30px] items-center gap-1.5 whitespace-nowrap rounded-[3px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
                 singleLayoutMode === 'split'
-                  ? 'bg-white text-[#1e2124]'
+                  ? 'bg-[#fbf9f4] text-[#16242d]'
                   : 'text-[#aaaaaa] hover:text-white'
               }`}
             >
@@ -944,7 +944,7 @@ export function RadiologyViewer({
               onClick={() => setSingleLayoutMode('side-by-side')}
               className={`inline-flex min-h-[30px] items-center gap-1.5 whitespace-nowrap rounded-[3px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
                 singleLayoutMode === 'side-by-side'
-                  ? 'bg-white text-[#1e2124]'
+                  ? 'bg-[#fbf9f4] text-[#16242d]'
                   : 'text-[#aaaaaa] hover:text-white'
               }`}
             >
@@ -984,7 +984,7 @@ export function RadiologyViewer({
       </div>
 
       {/* Toolbar Row 2: Real-Time DICOM Windowing (Brightness, Contrast, Invert) + Hotspot Threshold + Reset */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-white/15 bg-[#0d0f11] px-3 py-2 text-[11px]">
+      <div className="no-print flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-white/15 bg-[#080f14] px-3 py-2 text-[11px]">
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
           {/* Brightness (50% - 150%) */}
           <div className="flex items-center gap-1.5">
@@ -1041,8 +1041,8 @@ export function RadiologyViewer({
             aria-pressed={settings.inverted}
             className={`inline-flex min-h-[28px] items-center gap-1 whitespace-nowrap rounded-[4px] border px-2 py-0.5 text-[11px] font-medium transition-colors ${
               settings.inverted
-                ? 'border-white bg-white text-[#1e2124]'
-                : 'border-white/25 bg-[#1e2124] text-[#dddddd] hover:border-white/60 hover:text-white'
+                ? 'border-white bg-[#fbf9f4] text-[#16242d]'
+                : 'border-white/25 bg-[#162731] text-[#dddddd] hover:border-white/60 hover:text-white'
             }`}
           >
             <span>Invert</span>
@@ -1058,7 +1058,7 @@ export function RadiologyViewer({
             className={`inline-flex min-h-[28px] items-center gap-1.5 whitespace-nowrap rounded-[4px] border px-2 py-0.5 text-[11px] font-medium transition-colors ${
               isHotspotActive
                 ? 'border-[#d99b26] bg-[#d99b26]/20 text-[#f3c363]'
-                : 'border-white/25 bg-[#1e2124] text-[#dddddd] hover:border-white/60 hover:text-white'
+                : 'border-white/25 bg-[#162731] text-[#dddddd] hover:border-white/60 hover:text-white'
             }`}
             title="Sembunyikan latar biru aktivasi rendah agar parenkim paru tetap tajam"
           >
@@ -1094,7 +1094,7 @@ export function RadiologyViewer({
             type="button"
             onClick={handleResetAll}
             disabled={!isModified}
-            className="inline-flex min-h-[28px] items-center gap-1 whitespace-nowrap rounded-[4px] border border-white/25 bg-[#1e2124] px-2 py-0.5 text-[11px] font-medium text-[#dddddd] transition-colors hover:border-white/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex min-h-[28px] items-center gap-1 whitespace-nowrap rounded-[4px] border border-white/25 bg-[#162731] px-2 py-0.5 text-[11px] font-medium text-[#dddddd] transition-colors hover:border-white/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
             title="Kembalikan kecerahan, kontras, zoom, opasitas, dan ambang ke awal"
           >
             <RotateCcw className="h-3 w-3 shrink-0" strokeWidth={1.75} />
@@ -1111,7 +1111,7 @@ export function RadiologyViewer({
             onClick={imageNavigation.onPrev}
             title={`Citra sebelumnya: ${imageNavigation.prevLabel}`}
             aria-label={`Citra sebelumnya (${imageNavigation.prevLabel})`}
-            className="inline-flex min-h-[28px] items-center gap-1 whitespace-nowrap rounded-[4px] border border-white/25 bg-[#1e2124] px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:border-white hover:bg-white hover:text-[#1e2124]"
+            className="inline-flex min-h-[28px] items-center gap-1 whitespace-nowrap rounded-[4px] border border-white/25 bg-[#162731] px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:border-white hover:bg-white hover:text-[#16242d]"
           >
             <ChevronLeft className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
             <span className="hidden sm:inline">Sebelumnya</span>
@@ -1139,7 +1139,7 @@ export function RadiologyViewer({
             onClick={imageNavigation.onNext}
             title={`Citra berikutnya: ${imageNavigation.nextLabel}`}
             aria-label={`Citra berikutnya (${imageNavigation.nextLabel})`}
-            className="inline-flex min-h-[28px] items-center gap-1 whitespace-nowrap rounded-[4px] border border-white/25 bg-[#1e2124] px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:border-white hover:bg-white hover:text-[#1e2124]"
+            className="inline-flex min-h-[28px] items-center gap-1 whitespace-nowrap rounded-[4px] border border-white/25 bg-[#162731] px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:border-white hover:bg-white hover:text-[#16242d]"
           >
             <span className="hidden sm:inline">Berikutnya</span>
             <ChevronRight className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
@@ -1161,7 +1161,7 @@ export function RadiologyViewer({
               onClick={imageNavigation.onPrev}
               title={`Citra sebelumnya: ${imageNavigation.prevLabel} (←)`}
               aria-label={`Citra sebelumnya (${imageNavigation.prevLabel})`}
-              className="no-print absolute top-1/2 left-2 z-30 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/35 bg-[#1e2124]/95 text-white transition-colors hover:border-white hover:bg-white hover:text-[#1e2124] sm:left-2.5"
+              className="no-print absolute top-1/2 left-2 z-30 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/35 bg-[#162731]/95 text-white transition-colors hover:border-white hover:bg-white hover:text-[#16242d] sm:left-2.5"
             >
               <ChevronLeft className="h-5 w-5" strokeWidth={1.75} />
             </button>
@@ -1170,7 +1170,7 @@ export function RadiologyViewer({
               onClick={imageNavigation.onNext}
               title={`Citra berikutnya: ${imageNavigation.nextLabel} (→)`}
               aria-label={`Citra berikutnya (${imageNavigation.nextLabel})`}
-              className="no-print absolute top-1/2 right-2 z-30 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/35 bg-[#1e2124]/95 text-white transition-colors hover:border-white hover:bg-white hover:text-[#1e2124] sm:right-2.5"
+              className="no-print absolute top-1/2 right-2 z-30 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/35 bg-[#162731]/95 text-white transition-colors hover:border-white hover:bg-white hover:text-[#16242d] sm:right-2.5"
             >
               <ChevronRight className="h-5 w-5" strokeWidth={1.75} />
             </button>
@@ -1268,7 +1268,7 @@ export function RadiologyViewer({
       </div>
 
       {/* Bottom Dark Legend Bar */}
-      <div className="space-y-1.5 border-t border-white/15 bg-[#14171a] px-3.5 py-2.5">
+      <div className="space-y-1.5 border-t border-white/15 bg-[#0d171f] px-3.5 py-2.5">
         <div className="flex items-center justify-between gap-2 font-mono tabular-nums text-[10px] text-[#aaaaaa]">
           <span className="whitespace-nowrap">
             Rendah (0,00 · Biru{isHotspotActive ? ' — Transparan' : ''})

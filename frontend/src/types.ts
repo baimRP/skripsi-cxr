@@ -126,6 +126,8 @@ export type SessionDriveSaveStatus =
 
 export interface SessionHistoryItem {
   id: string;
+  workspaceId?: string;
+  workspaceTitle?: string;
   createdAt: string;
   filename: string;
   caseCode: string;
@@ -303,27 +305,27 @@ export const CLASS_STYLE_MAP: Record<
   }
 > = {
   Normal: {
-    bg: 'bg-[#f7f7f7] dark:bg-[#25292e]',
-    text: 'text-[#1e2124] dark:text-white',
-    border: 'border-[#2b5945]/50 dark:border-[#4c9674]/60',
-    borderLeft: 'border-l-[#2b5945] dark:border-l-[#4c9674]',
-    barColor: 'bg-[#2b5945] dark:bg-[#4c9674]',
-    dotColor: 'bg-[#2b5945] dark:bg-[#5eb88e]',
+    bg: 'bg-[#f3eee2] dark:bg-[#12262e]',
+    text: 'text-[#16242d] dark:text-[#edf3f5]',
+    border: 'border-[#2b5945]/50 dark:border-[#5bf4e6]/50',
+    borderLeft: 'border-l-[#2b5945] dark:border-l-[#5bf4e6]',
+    barColor: 'bg-[#2b5945] dark:bg-[#38d9cc]',
+    dotColor: 'bg-[#2b5945] dark:bg-[#5bf4e6]',
   },
   Pneumonia: {
-    bg: 'bg-[#f7f7f7] dark:bg-[#25292e]',
-    text: 'text-[#1e2124] dark:text-white',
-    border: 'border-[#9a6700]/50 dark:border-[#d99b26]/60',
-    borderLeft: 'border-l-[#9a6700] dark:border-l-[#d99b26]',
-    barColor: 'bg-[#9a6700] dark:bg-[#d99b26]',
-    dotColor: 'bg-[#b4690e] dark:bg-[#e8ad38]',
+    bg: 'bg-[#f3eee2] dark:bg-[#231f16]',
+    text: 'text-[#16242d] dark:text-[#f5e7c4]',
+    border: 'border-[#9a6700]/55 dark:border-[#e3b341]/55',
+    borderLeft: 'border-l-[#9a6700] dark:border-l-[#e3b341]',
+    barColor: 'bg-[#9a6700] dark:bg-[#e3b341]',
+    dotColor: 'bg-[#b4690e] dark:bg-[#e3b341]',
   },
   Tuberkulosis: {
-    bg: 'bg-[#f7f7f7] dark:bg-[#25292e]',
-    text: 'text-[#1e2124] dark:text-white',
-    border: 'border-[#ff4136]/55 dark:border-[#ff4136]/65',
-    borderLeft: 'border-l-[#ff4136] dark:border-l-[#ff4136]',
-    barColor: 'bg-[#d93025] dark:bg-[#ff4136]',
+    bg: 'bg-[#f3eee2] dark:bg-[#271619]',
+    text: 'text-[#16242d] dark:text-[#ffd4d1]',
+    border: 'border-[#ff4136]/55 dark:border-[#ff5c52]/60',
+    borderLeft: 'border-l-[#ff4136] dark:border-l-[#ff5c52]',
+    barColor: 'bg-[#d93025] dark:bg-[#ff5c52]',
     dotColor: 'bg-[#ff4136] dark:bg-[#ff5c52]',
   },
 };

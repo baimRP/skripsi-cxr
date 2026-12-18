@@ -1,7 +1,7 @@
 import { isManagedCacheUrl } from './imageCache';
 import type { SessionHistoryItem } from '../types';
 
-const MAX_IN_MEMORY_SESSION_ITEMS = 50;
+const MAX_IN_MEMORY_SESSION_ITEMS = 120;
 
 /**
  * In-memory session store preserving full analysis results AND original File objects
@@ -75,6 +75,15 @@ export function removeSessionHistoryItem(id: string): SessionHistoryItem[] {
   const target = sessionItems.find((item) => item.id === id);
   sessionItems = sessionItems.filter((item) => item.id !== id);
   if (target) {
+    maybeRevokeUrl(target.previewUrl);
+  }
+  return sessionItems;
+}
+
+export function removeSessionWorkspace(workspaceId: string): SessionHistoryItem[] {
+  const removed = sessionItems.filter((item) => (item.workspaceId || item.id) === workspaceId);
+  sessionItems = sessionItems.filter((item) => (item.workspaceId || item.id) !== workspaceId);
+  for (const target of removed) {
     maybeRevokeUrl(target.previewUrl);
   }
   return sessionItems;

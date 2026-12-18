@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
+  ArrowRight,
   Bookmark,
   Check,
   ChevronDown,
@@ -12,12 +13,17 @@ import {
   Download,
   Edit3,
   ExternalLink,
+  Eye,
+  EyeOff,
   FileImage,
   Folder,
   FolderClock,
   KeyRound,
+  Layers,
+  List,
   Loader2,
   RefreshCw,
+  RotateCcw,
   ScanEye,
   Search,
   Trash2,
@@ -29,9 +35,11 @@ import {
   getDriveProxyThumbnailUrl,
 } from '../api';
 import { SaveToDriveModal } from '../components/SaveToDriveModal';
+import { ClinicalReticleEmblem, toRoman } from '../components/TarotCardDeck';
 import { useAuth } from '../context/AuthContext';
 import {
   deleteHistoryItems,
+  downloadOriginalFileFromDrive,
   DriveAuthExpiredError,
   DriveDuplicateEntryError,
   getGoogleDriveFolderUrl,
@@ -42,7 +50,7 @@ import {
   saveAnalysisToDrive,
   updateHistoryItem,
 } from '../lib/googleDrive';
-import { setCachedDriveImage } from '../lib/imageCache';
+import { getCachedDriveImage, setCachedDriveImage } from '../lib/imageCache';
 import {
   CLASS_ORDER,
   CLASS_STYLE_MAP,
@@ -58,6 +66,7 @@ import {
 } from '../types';
 
 type ArchiveTab = 'my-history' | 'default-dataset';
+type ArchiveViewMode = 'table' | 'cards';
 type DefaultStatusFilter = 'all' | 'misclassified' | 'non-unanimous';
 
 const PAGE_SIZE = 15;
@@ -85,7 +94,7 @@ function DatasetThumbnail({ fileId, filename }: { fileId: string; filename: stri
   const [failed, setFailed] = useState(false);
 
   return (
-    <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-[2px] border border-[#aaaaaa]/70 bg-[#0d0f11] dark:border-white/20">
+    <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-[2px] border border-[#c5b694]/70 bg-[#080f14] dark:border-[#c8a86b]/30">
       {failed ? (
         <FileImage className="h-4 w-4 text-slate-500" strokeWidth={1.75} />
       ) : (
@@ -102,10 +111,153 @@ function DatasetThumbnail({ fileId, filename }: { fileId: string; filename: stri
   );
 }
 
+const inflightUserDriveThumbLoads = new Map<string, Promise<string | null>>();
+
+function UserDriveThumbnail({
+  driveFileId,
+  sourceDriveFileId,
+  filename,
+  accessToken,
+  active = true,
+  variant = 'table',
+  dimensions,
+}: {
+  driveFileId: string;
+  sourceDriveFileId?: string | null;
+  filename: string;
+  accessToken: string | null;
+  active?: boolean;
+  variant?: 'table' | 'card';
+  dimensions?: { width: number; height: number } | null;
+}) {
+  const cachedInitial = getCachedDriveImage('user-drive', driveFileId)?.objectUrl ?? null;
+  const [imgUrl, setImgUrl] = useState<string | null>(cachedInitial);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [failed, setFailed] = useState<boolean>(false);
+
+  useEffect(() => {
+    const existing = getCachedDriveImage('user-drive', driveFileId)?.objectUrl ?? null;
+    if (existing) {
+      setImgUrl(existing);
+      setLoading(false);
+      setFailed(false);
+      return;
+    }
+
+    if (!active) return;
+
+    let cancelled = false;
+    setLoading(true);
+    setFailed(false);
+
+    const loadImage = async (): Promise<string | null> => {
+      if (accessToken && driveFileId) {
+        try {
+          const file = await downloadOriginalFileFromDrive(accessToken, driveFileId, filename);
+          const entry = setCachedDriveImage('user-drive', driveFileId, file);
+          return entry.objectUrl;
+        } catch {
+          // Fall back to public dataset proxy thumbnail if this item was copied from default dataset
+        }
+      }
+      if (sourceDriveFileId) {
+        return getDriveProxyThumbnailUrl(sourceDriveFileId);
+      }
+      return null;
+    };
+
+    const existingPromise = inflightUserDriveThumbLoads.get(driveFileId);
+    const promise = existingPromise ?? loadImage();
+    if (!existingPromise) {
+      inflightUserDriveThumbLoads.set(driveFileId, promise);
+      void promise.finally(() => {
+        inflightUserDriveThumbLoads.delete(driveFileId);
+      });
+    }
+
+    void promise.then((resolved) => {
+      if (cancelled) return;
+      if (resolved) {
+        setImgUrl(resolved);
+        setFailed(false);
+      } else {
+        setFailed(true);
+      }
+      setLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [driveFileId, sourceDriveFileId, filename, accessToken, active]);
+
+  if (variant === 'card') {
+    return (
+      <div className="relative h-[184px] w-full shrink-0 border-b border-[#dfd6c3] bg-[#080f14] dark:border-[#c8a86b]/20">
+        {imgUrl && !failed ? (
+          <img
+            src={imgUrl}
+            alt={filename}
+            loading="lazy"
+            decoding="async"
+            onError={() => {
+              if (sourceDriveFileId && imgUrl !== getDriveProxyThumbnailUrl(sourceDriveFileId)) {
+                setImgUrl(getDriveProxyThumbnailUrl(sourceDriveFileId));
+              } else {
+                setFailed(true);
+              }
+            }}
+            className="h-full w-full object-contain"
+          />
+        ) : loading ? (
+          <div className="flex h-full flex-col items-center justify-center gap-1.5 text-[10px] text-[#8fa3ad]">
+            <Loader2 className="h-4 w-4 animate-spin text-[#5bf4e6]" strokeWidth={1.75} />
+            <span className="caption-mono uppercase">Memuat Citra...</span>
+          </div>
+        ) : (
+          <div className="flex h-full items-center justify-center">
+            <FileImage className="h-5 w-5 text-[#596870]" strokeWidth={1.5} />
+          </div>
+        )}
+        {dimensions && (
+          <span className="absolute right-2 bottom-2 rounded-[2px] border border-white/15 bg-[#0d171f]/85 px-1.5 py-0.5 font-mono tabular-nums text-[9px] text-[#aaaaaa]">
+            {dimensions.width}×{dimensions.height}
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[2px] border border-[#c5b694]/70 bg-[#080f14] dark:border-[#c8a86b]/30">
+      {imgUrl && !failed ? (
+        <img
+          src={imgUrl}
+          alt={filename}
+          loading="lazy"
+          decoding="async"
+          onError={() => {
+            if (sourceDriveFileId && imgUrl !== getDriveProxyThumbnailUrl(sourceDriveFileId)) {
+              setImgUrl(getDriveProxyThumbnailUrl(sourceDriveFileId));
+            } else {
+              setFailed(true);
+            }
+          }}
+          className="h-full w-full object-contain"
+        />
+      ) : loading ? (
+        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#5bf4e6]" strokeWidth={1.75} />
+      ) : (
+        <FileImage className="h-4 w-4 text-[#596870]" strokeWidth={1.75} />
+      )}
+    </div>
+  );
+}
+
 function ClassPill({ cxrClass }: { cxrClass: CXRClass | null }) {
   if (!cxrClass) {
     return (
-      <span className="inline-flex whitespace-nowrap rounded-[2px] border border-[#aaaaaa] bg-[#f7f7f7] px-2 py-0.5 text-[11px] font-medium text-[#767676] dark:border-white/25 dark:bg-[#25292e] dark:text-[#aaaaaa]">
+      <span className="inline-flex whitespace-nowrap rounded-[2px] border border-[#c5b694] bg-[#f3eee2] px-2 py-0.5 text-[11px] font-medium text-[#596870] dark:border-[#c8a86b]/40 dark:bg-[#15232d] dark:text-[#8fa3ad]">
         Berbeda
       </span>
     );
@@ -281,6 +433,9 @@ export function RiwayatPage() {
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState<ArchiveTab>('my-history');
+  const [viewMode, setViewMode] = useState<ArchiveViewMode>('cards');
+  const [flippedHistoryCards, setFlippedHistoryCards] = useState<Record<string, boolean>>({});
+  const [flippedDatasetCards, setFlippedDatasetCards] = useState<Record<string, boolean>>({});
 
   // --- Tab 1: My Google Drive History ---
   const [historyItems, setHistoryItems] = useState<DriveHistoryItem[]>([]);
@@ -1066,34 +1221,34 @@ export function RiwayatPage() {
   return (
     <div className="space-y-4">
       {/* Editorial Section Header */}
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#aaaaaa] pb-4 dark:border-white/25">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#c5b694] pb-4 dark:border-[#c8a86b]/40">
         <div>
           <div className="inline-flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-[#2b5945] dark:bg-[#5eb88e]" />
-            <span className="caption-mono text-[10px] uppercase text-[#1e2124] dark:text-white">
+            <span className="h-2 w-2 rounded-full bg-[#2b5945] dark:bg-[#5bf4e6]" />
+            <span className="caption-mono text-[10px] uppercase text-[#16242d] dark:text-[#edf3f5]">
               ARSIP &amp; DATASET UJI
             </span>
           </div>
-          <h1 className="mt-2 text-2xl font-normal tracking-[-0.03em] text-[#aaaaaa] sm:text-3xl">
+          <h1 className="mt-2 text-2xl font-normal tracking-[-0.03em] text-[#5e5648] dark:text-[#e9dfc8] sm:text-3xl">
             Riwayat Drive &amp; Katalog Kaggle
           </h1>
         </div>
-        <span className="font-mono tabular-nums text-sm text-[#1e2124] dark:text-white">/0.2</span>
+        <span className="font-mono tabular-nums text-sm text-[#16242d] dark:text-[#edf3f5]">/0.2</span>
       </div>
 
       {actionToast && (
         <div
           role="status"
-          className="flex items-center justify-between gap-2 rounded-[2px] border border-[#2b5945]/50 bg-[#f7f7f7] px-4 py-2.5 text-xs font-medium text-[#1e2124] dark:border-[#4c9674]/60 dark:bg-[#25292e] dark:text-white"
+          className="flex items-center justify-between gap-2 rounded-[2px] border border-[#2b5945]/50 bg-[#f3eee2] px-4 py-2.5 text-xs font-medium text-[#16242d] dark:border-[#5bf4e6]/55/60 dark:bg-[#15232d] dark:text-[#edf3f5]"
         >
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-[#2b5945] dark:bg-[#5eb88e]" />
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[#2b5945] dark:bg-[#5bf4e6]" />
             <span>{actionToast}</span>
           </div>
           <button
             type="button"
             onClick={() => setActionToast(null)}
-            className="rounded-[2px] p-0.5 text-[#767676] transition-colors hover:bg-white hover:text-[#1e2124] dark:text-[#aaaaaa] dark:hover:bg-white/10 dark:hover:text-white"
+            className="rounded-[2px] p-0.5 text-[#596870] transition-colors hover:bg-white hover:text-[#16242d] dark:text-[#8fa3ad] dark:hover:bg-white/10 dark:hover:text-white"
             aria-label="Tutup notifikasi"
           >
             <X className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -1102,9 +1257,9 @@ export function RiwayatPage() {
       )}
 
       {/* Main 2-Tab Archive Panel */}
-      <div className="rounded-[2px] border border-[#d4d4d4] bg-white dark:border-white/15 dark:bg-[#1e2124]">
+      <div className="rounded-[2px] border border-[#dfd6c3] bg-[#fbf9f4] dark:border-[#c8a86b]/20 dark:bg-[#101a21]">
         {/* Top Segmented Archive Tabs (filter-pill / filter-pill-active) */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d4d4d4] bg-[#eeeeee] px-4 py-2.5 dark:border-white/15 dark:bg-[#14171a]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#dfd6c3] bg-[#eae3d3] px-4 py-2.5 dark:border-[#c8a86b]/20 dark:bg-[#0d171f]">
           <div role="tablist" aria-label="Kategori Arsip" className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
@@ -1113,13 +1268,13 @@ export function RiwayatPage() {
               onClick={() => setActiveTab('my-history')}
               className={`inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 py-1.5 text-xs font-medium transition-colors ${
                 activeTab === 'my-history'
-                  ? 'border border-[#aaaaaa] bg-white text-[#1e2124] dark:border-white/30 dark:bg-[#25292e] dark:text-white'
-                  : 'text-[#767676] hover:text-[#1e2124] dark:text-[#aaaaaa] dark:hover:text-white'
+                  ? 'border border-[#c5b694] bg-[#fbf9f4] text-[#16242d] dark:border-[#c8a86b]/45 dark:bg-[#15232d] dark:text-[#edf3f5]'
+                  : 'text-[#596870] hover:text-[#16242d] dark:text-[#8fa3ad] dark:hover:text-white'
               }`}
             >
               <FolderClock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
               <span>Histori Saya (Google Drive)</span>
-              <span className="rounded-[2px] border border-[#d4d4d4] bg-[#f7f7f7] px-1.5 py-0.5 font-mono tabular-nums text-[10px] text-[#1e2124] dark:border-white/15 dark:bg-[#1e2124] dark:text-white">
+              <span className="rounded-[2px] border border-[#dfd6c3] bg-[#f3eee2] px-1.5 py-0.5 font-mono tabular-nums text-[10px] text-[#16242d] dark:border-[#c8a86b]/20 dark:bg-[#101a21] dark:text-[#edf3f5]">
                 {historyItems.length}
               </span>
             </button>
@@ -1131,34 +1286,70 @@ export function RiwayatPage() {
               onClick={() => setActiveTab('default-dataset')}
               className={`inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 py-1.5 text-xs font-medium transition-colors ${
                 activeTab === 'default-dataset'
-                  ? 'border border-[#aaaaaa] bg-white text-[#1e2124] dark:border-white/30 dark:bg-[#25292e] dark:text-white'
-                  : 'text-[#767676] hover:text-[#1e2124] dark:text-[#aaaaaa] dark:hover:text-white'
+                  ? 'border border-[#c5b694] bg-[#fbf9f4] text-[#16242d] dark:border-[#c8a86b]/45 dark:bg-[#15232d] dark:text-[#edf3f5]'
+                  : 'text-[#596870] hover:text-[#16242d] dark:text-[#8fa3ad] dark:hover:text-white'
               }`}
             >
               <Database className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
               <span>Dataset Uji Default (Test Kaggle)</span>
               {defaultDataset && (
-                <span className="rounded-[2px] border border-[#d4d4d4] bg-[#f7f7f7] px-1.5 py-0.5 font-mono tabular-nums text-[10px] text-[#1e2124] dark:border-white/15 dark:bg-[#1e2124] dark:text-white">
+                <span className="rounded-[2px] border border-[#dfd6c3] bg-[#f3eee2] px-1.5 py-0.5 font-mono tabular-nums text-[10px] text-[#16242d] dark:border-[#c8a86b]/20 dark:bg-[#101a21] dark:text-[#edf3f5]">
                   {defaultDataset.total_items}
                 </span>
               )}
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              activeTab === 'my-history' ? void fetchMyHistory() : void fetchKaggleDataset()
-            }
-            disabled={historyLoading || datasetLoading}
-            className="inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#aaaaaa] bg-white px-2.5 py-1 text-xs font-medium text-[#1e2124] transition-colors hover:bg-[#f7f7f7] disabled:opacity-50 dark:border-white/25 dark:bg-[#1e2124] dark:text-white dark:hover:bg-[#25292e]"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${historyLoading || datasetLoading ? 'animate-spin' : ''}`}
-              strokeWidth={1.75}
-            />
-            <span>Muat Ulang</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* View Mode Switch: Tabel vs Dek Kartu */}
+            <div
+              role="group"
+              aria-label="Mode tampilan arsip"
+              className="inline-flex items-center rounded-[4px] border border-[#c5b694] bg-[#fbf9f4] p-0.5 dark:border-[#c8a86b]/40 dark:bg-[#101a21]"
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode('cards')}
+                aria-pressed={viewMode === 'cards'}
+                className={`inline-flex min-h-[28px] items-center gap-1.5 whitespace-nowrap rounded-[2px] px-2.5 py-1 text-xs font-medium transition-colors ${
+                  viewMode === 'cards'
+                    ? 'bg-[#162731] text-white dark:bg-[#e9dfc8] dark:text-[#101d25]'
+                    : 'text-[#596870] hover:text-[#16242d] dark:text-[#8fa3ad] dark:hover:text-white'
+                }`}
+              >
+                <Layers className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>Kartu</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                aria-pressed={viewMode === 'table'}
+                className={`inline-flex min-h-[28px] items-center gap-1.5 whitespace-nowrap rounded-[2px] px-2.5 py-1 text-xs font-medium transition-colors ${
+                  viewMode === 'table'
+                    ? 'bg-[#162731] text-white dark:bg-[#e9dfc8] dark:text-[#101d25]'
+                    : 'text-[#596870] hover:text-[#16242d] dark:text-[#8fa3ad] dark:hover:text-white'
+                }`}
+              >
+                <List className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>Tabel</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                activeTab === 'my-history' ? void fetchMyHistory() : void fetchKaggleDataset()
+              }
+              disabled={historyLoading || datasetLoading}
+              className="inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#c5b694] bg-[#fbf9f4] px-2.5 py-1 text-xs font-medium text-[#16242d] transition-colors hover:bg-[#f3eee2] disabled:opacity-50 dark:border-[#c8a86b]/40 dark:bg-[#101a21] dark:text-[#edf3f5] dark:hover:bg-[#15232d]"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${historyLoading || datasetLoading ? 'animate-spin' : ''}`}
+                strokeWidth={1.75}
+              />
+              <span>Muat Ulang</span>
+            </button>
+          </div>
         </div>
 
         {/* ==================== TAB 1: HISTORI SAYA ==================== */}
@@ -1169,7 +1360,7 @@ export function RiwayatPage() {
               <div className="flex flex-1 flex-wrap items-center gap-2">
                 <div className="relative min-w-[240px] flex-1 sm:max-w-md">
                   <Search
-                    className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#767676]"
+                    className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#596870]"
                     strokeWidth={1.75}
                   />
                   <input
@@ -1177,14 +1368,14 @@ export function RiwayatPage() {
                     value={historySearch}
                     onChange={(e) => setHistorySearch(e.target.value)}
                     placeholder="Cari kasus, berkas, folder, model, prediksi, keyakinan, catatan..."
-                    className="min-h-[38px] w-full rounded-[4px] border border-[#aaaaaa] bg-[#f7f7f7] py-1.5 pr-8 pl-8 text-xs text-[#1e2124] placeholder:text-[#aaaaaa] focus:bg-white dark:border-white/25 dark:bg-[#181a1e] dark:text-white dark:placeholder:text-[#767676] dark:focus:bg-[#1e2124]"
+                    className="min-h-[38px] w-full rounded-[4px] border border-[#c5b694] bg-[#f3eee2] py-1.5 pr-8 pl-8 text-xs text-[#16242d] placeholder:text-[#aaaaaa] focus:bg-white dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:placeholder:text-[#596870] dark:focus:bg-[#101a21]"
                   />
                   {historySearch && (
                     <button
                       type="button"
                       onClick={() => setHistorySearch('')}
                       aria-label="Hapus kata kunci pencarian"
-                      className="absolute top-1/2 right-1.5 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[2px] text-[#767676] hover:bg-white hover:text-[#1e2124] dark:hover:bg-white/10 dark:hover:text-white"
+                      className="absolute top-1/2 right-1.5 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[2px] text-[#596870] hover:bg-white hover:text-[#16242d] dark:hover:bg-white/10 dark:hover:text-white"
                     >
                       <X className="h-3.5 w-3.5" strokeWidth={1.75} />
                     </button>
@@ -1195,7 +1386,7 @@ export function RiwayatPage() {
                   value={historyClassFilter}
                   onChange={(e) => setHistoryClassFilter(e.target.value as 'all' | CXRClass)}
                   aria-label="Filter kelas prediksi"
-                  className="min-h-[38px] rounded-[4px] border border-[#aaaaaa] bg-[#f7f7f7] px-2.5 text-xs text-[#1e2124] transition-colors hover:bg-white focus:bg-white dark:border-white/25 dark:bg-[#181a1e] dark:text-white dark:hover:bg-[#25292e] dark:focus:bg-[#1e2124]"
+                  className="min-h-[38px] rounded-[4px] border border-[#c5b694] bg-[#f3eee2] px-2.5 text-xs text-[#16242d] transition-colors hover:bg-white focus:bg-white dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:hover:bg-[#15232d] dark:focus:bg-[#101a21]"
                 >
                   <option value="all">Semua Kelas</option>
                   {CLASS_ORDER.map((cls) => (
@@ -1209,7 +1400,7 @@ export function RiwayatPage() {
                   value={historyFolderFilter}
                   onChange={(e) => setHistoryFolderFilter(e.target.value)}
                   aria-label="Filter Folder"
-                  className="min-h-[38px] rounded-[4px] border border-[#aaaaaa] bg-[#f7f7f7] px-2.5 text-xs text-[#1e2124] transition-colors hover:bg-white focus:bg-white dark:border-white/25 dark:bg-[#181a1e] dark:text-white dark:hover:bg-[#25292e] dark:focus:bg-[#1e2124]"
+                  className="min-h-[38px] rounded-[4px] border border-[#c5b694] bg-[#f3eee2] px-2.5 text-xs text-[#16242d] transition-colors hover:bg-white focus:bg-white dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:hover:bg-[#15232d] dark:focus:bg-[#101a21]"
                 >
                   <option value="all">Semua Folder</option>
                   {historyFolderOptions.map((folder) => (
@@ -1225,7 +1416,7 @@ export function RiwayatPage() {
                     target="_blank"
                     rel="noopener noreferrer"
                     title={`Buka langsung folder '${historyFolderFilter}' di Google Drive`}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#1e2124] bg-white px-3 text-xs font-medium text-[#1e2124] transition-colors hover:bg-[#1e2124] hover:text-white dark:border-white/40 dark:bg-transparent dark:text-white dark:hover:bg-white dark:hover:text-[#1e2124]"
+                    className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#162731] bg-[#fbf9f4] px-3 text-xs font-medium text-[#16242d] transition-colors hover:bg-[#162731] hover:text-white dark:border-[#c8a86b]/55 dark:bg-transparent dark:text-[#edf3f5] dark:hover:bg-[#e9dfc8] dark:hover:text-[#101d25]"
                   >
                     <Folder className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
                     <span>Buka Drive</span>
@@ -1239,8 +1430,8 @@ export function RiwayatPage() {
                   aria-pressed={historyBookmarkOnly}
                   className={`inline-flex min-h-[38px] items-center gap-2 whitespace-nowrap rounded-[4px] border px-4 text-xs font-medium transition-colors ${
                     historyBookmarkOnly
-                      ? 'border-[#1e2124] bg-[#1e2124] text-white dark:border-white dark:bg-white dark:text-[#1e2124]'
-                      : 'border-[#aaaaaa] bg-[#f7f7f7] text-[#1e2124] hover:bg-white dark:border-white/25 dark:bg-[#181a1e] dark:text-white dark:hover:bg-[#25292e]'
+                      ? 'border-[#162731] bg-[#162731] text-white dark:border-[#e9dfc8] dark:bg-[#e9dfc8] dark:text-[#101d25]'
+                      : 'border-[#c5b694] bg-[#f3eee2] text-[#16242d] hover:bg-white dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:hover:bg-[#15232d]'
                   }`}
                 >
                   <Bookmark
@@ -1252,8 +1443,8 @@ export function RiwayatPage() {
                   <span
                     className={`rounded-[2px] px-1.5 py-0.5 font-mono tabular-nums text-[10px] ${
                       historyBookmarkOnly
-                        ? 'bg-white/20 text-white dark:bg-[#1e2124]/15 dark:text-[#1e2124]'
-                        : 'bg-white text-[#767676] dark:bg-[#25292e] dark:text-[#aaaaaa]'
+                        ? 'bg-white/20 text-white dark:bg-[#101a21]/15 dark:text-[#16242d]'
+                        : 'bg-[#fbf9f4] text-[#596870] dark:bg-[#15232d] dark:text-[#8fa3ad]'
                     }`}
                   >
                     {bookmarkedCount}
@@ -1266,7 +1457,7 @@ export function RiwayatPage() {
                   <button
                     type="button"
                     onClick={() => setPendingDeleteIds(Array.from(selectedIds))}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#ff4136] bg-white px-3 text-xs font-medium text-[#ff4136] transition-colors hover:bg-[#ff4136] hover:text-white dark:bg-[#1e2124] dark:text-[#ff5c52] dark:hover:bg-[#ff4136] dark:hover:text-white"
+                    className="inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#ff4136] bg-[#fbf9f4] px-3 text-xs font-medium text-[#ff4136] transition-colors hover:bg-[#ff4136] hover:text-white dark:bg-[#101a21] dark:text-[#ff5c52] dark:hover:bg-[#ff4136] dark:hover:text-white"
                   >
                     <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                     <span>Hapus Terpilih ({selectedIds.size})</span>
@@ -1283,11 +1474,11 @@ export function RiwayatPage() {
                     onClick={() => setExportMenu((prev) => (prev === 'csv' ? null : 'csv'))}
                     className={`inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-[4px] border px-3 text-xs font-medium transition-colors disabled:opacity-45 ${
                       exportMenu === 'csv'
-                        ? 'border-[#1e2124] bg-[#f7f7f7] text-[#1e2124] dark:border-white dark:bg-[#25292e] dark:text-white'
-                        : 'border-[#aaaaaa] bg-white text-[#1e2124] hover:bg-[#f7f7f7] dark:border-white/25 dark:bg-[#181a1e] dark:text-white dark:hover:bg-[#25292e]'
+                        ? 'border-[#162731] bg-[#f3eee2] text-[#16242d] dark:border-[#e9dfc8] dark:bg-[#15232d] dark:text-[#edf3f5]'
+                        : 'border-[#c5b694] bg-[#fbf9f4] text-[#16242d] hover:bg-[#f3eee2] dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:hover:bg-[#15232d]'
                     }`}
                   >
-                    <Download className="h-3.5 w-3.5 text-[#2b5945] dark:text-[#5eb88e]" strokeWidth={1.75} />
+                    <Download className="h-3.5 w-3.5 text-[#2b5945] dark:text-[#5bf4e6]" strokeWidth={1.75} />
                     <span>Cadangan CSV</span>
                     <ChevronDown className="h-3.5 w-3.5 opacity-70" strokeWidth={1.75} />
                   </button>
@@ -1295,16 +1486,16 @@ export function RiwayatPage() {
                   {exportMenu === 'csv' && (
                     <div
                       role="menu"
-                      className="absolute right-0 z-30 mt-1.5 w-60 rounded-[3px] border border-[#aaaaaa] bg-white p-1.5 text-xs shadow-[0_4px_12px_rgba(0,0,0,0.10)] dark:border-white/25 dark:bg-[#25292e]"
+                      className="absolute right-0 z-30 mt-1.5 w-60 rounded-[3px] border border-[#c5b694] bg-[#fbf9f4] p-1.5 text-xs shadow-[0_4px_12px_rgba(0,0,0,0.10)] dark:border-[#c8a86b]/40 dark:bg-[#15232d]"
                     >
                       <button
                         type="button"
                         role="menuitem"
                         onClick={() => handleExportCsv('all')}
-                        className="flex w-full items-center justify-between gap-2 rounded-[2px] px-2.5 py-2 text-left text-[#1e2124] transition-colors hover:bg-[#f7f7f7] dark:text-white dark:hover:bg-white/10"
+                        className="flex w-full items-center justify-between gap-2 rounded-[2px] px-2.5 py-2 text-left text-[#16242d] transition-colors hover:bg-[#f3eee2] dark:text-[#edf3f5] dark:hover:bg-white/10"
                       >
                         <span className="font-medium">Unduh Semua Data</span>
-                        <span className="font-mono tabular-nums text-[10px] text-[#767676] dark:text-[#aaaaaa]">
+                        <span className="font-mono tabular-nums text-[10px] text-[#596870] dark:text-[#8fa3ad]">
                           {historyItems.length} baris
                         </span>
                       </button>
@@ -1315,28 +1506,28 @@ export function RiwayatPage() {
                           role="menuitem"
                           disabled={filteredHistory.length === 0}
                           onClick={() => handleExportCsv('filtered')}
-                          className="flex w-full items-center justify-between gap-2 rounded-[2px] px-2.5 py-2 text-left text-[#1e2124] transition-colors hover:bg-[#f7f7f7] disabled:cursor-not-allowed disabled:opacity-45 dark:text-white dark:hover:bg-white/10"
+                          className="flex w-full items-center justify-between gap-2 rounded-[2px] px-2.5 py-2 text-left text-[#16242d] transition-colors hover:bg-[#f3eee2] disabled:cursor-not-allowed disabled:opacity-45 dark:text-[#edf3f5] dark:hover:bg-white/10"
                         >
                           <span className="font-medium">Sesuai Filter Saat Ini</span>
-                          <span className="font-mono tabular-nums text-[10px] text-[#767676] dark:text-[#aaaaaa]">
+                          <span className="font-mono tabular-nums text-[10px] text-[#596870] dark:text-[#8fa3ad]">
                             {filteredHistory.length} baris
                           </span>
                         </button>
                       )}
 
-                      <div className="my-1 border-t border-[#d4d4d4] dark:border-white/15" />
+                      <div className="my-1 border-t border-[#dfd6c3] dark:border-[#c8a86b]/20" />
 
                       <button
                         type="button"
                         role="menuitem"
                         disabled={selectedHistoryItems.length === 0}
                         onClick={() => handleExportCsv('selected')}
-                        className="flex w-full items-center justify-between gap-2 rounded-[2px] px-2.5 py-2 text-left transition-colors hover:bg-[#f7f7f7] disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-white/10"
+                        className="flex w-full items-center justify-between gap-2 rounded-[2px] px-2.5 py-2 text-left transition-colors hover:bg-[#f3eee2] disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-white/10"
                       >
-                        <span className="font-medium text-[#1e2124] dark:text-white">
+                        <span className="font-medium text-[#16242d] dark:text-[#edf3f5]">
                           Baris Terpilih (Checklist)
                         </span>
-                        <span className="font-mono tabular-nums text-[10px] text-[#767676] dark:text-[#aaaaaa]">
+                        <span className="font-mono tabular-nums text-[10px] text-[#596870] dark:text-[#8fa3ad]">
                           {selectedHistoryItems.length > 0
                             ? `${selectedHistoryItems.length} baris`
                             : '0 dipilih'}
@@ -1356,11 +1547,11 @@ export function RiwayatPage() {
                     onClick={() => setExportMenu((prev) => (prev === 'json' ? null : 'json'))}
                     className={`inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-[4px] border px-3 text-xs font-medium transition-colors disabled:opacity-45 ${
                       exportMenu === 'json'
-                        ? 'border-[#1e2124] bg-[#f7f7f7] text-[#1e2124] dark:border-white dark:bg-[#25292e] dark:text-white'
-                        : 'border-[#aaaaaa] bg-white text-[#1e2124] hover:bg-[#f7f7f7] dark:border-white/25 dark:bg-[#181a1e] dark:text-white dark:hover:bg-[#25292e]'
+                        ? 'border-[#162731] bg-[#f3eee2] text-[#16242d] dark:border-[#e9dfc8] dark:bg-[#15232d] dark:text-[#edf3f5]'
+                        : 'border-[#c5b694] bg-[#fbf9f4] text-[#16242d] hover:bg-[#f3eee2] dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:hover:bg-[#15232d]'
                     }`}
                   >
-                    <Download className="h-3.5 w-3.5 text-[#1e2124] dark:text-white" strokeWidth={1.75} />
+                    <Download className="h-3.5 w-3.5 text-[#16242d] dark:text-[#edf3f5]" strokeWidth={1.75} />
                     <span>JSON</span>
                     <ChevronDown className="h-3.5 w-3.5 opacity-70" strokeWidth={1.75} />
                   </button>
@@ -1368,16 +1559,16 @@ export function RiwayatPage() {
                   {exportMenu === 'json' && (
                     <div
                       role="menu"
-                      className="absolute right-0 z-30 mt-1.5 w-60 rounded-[3px] border border-[#aaaaaa] bg-white p-1.5 text-xs shadow-[0_4px_12px_rgba(0,0,0,0.10)] dark:border-white/25 dark:bg-[#25292e]"
+                      className="absolute right-0 z-30 mt-1.5 w-60 rounded-[3px] border border-[#c5b694] bg-[#fbf9f4] p-1.5 text-xs shadow-[0_4px_12px_rgba(0,0,0,0.10)] dark:border-[#c8a86b]/40 dark:bg-[#15232d]"
                     >
                       <button
                         type="button"
                         role="menuitem"
                         onClick={() => handleExportJson('all')}
-                        className="flex w-full items-center justify-between gap-2 rounded-[2px] px-2.5 py-2 text-left text-[#1e2124] transition-colors hover:bg-[#f7f7f7] dark:text-white dark:hover:bg-white/10"
+                        className="flex w-full items-center justify-between gap-2 rounded-[2px] px-2.5 py-2 text-left text-[#16242d] transition-colors hover:bg-[#f3eee2] dark:text-[#edf3f5] dark:hover:bg-white/10"
                       >
                         <span className="font-medium">Unduh Semua Data</span>
-                        <span className="font-mono tabular-nums text-[10px] text-[#767676] dark:text-[#aaaaaa]">
+                        <span className="font-mono tabular-nums text-[10px] text-[#596870] dark:text-[#8fa3ad]">
                           {historyItems.length} baris
                         </span>
                       </button>
@@ -1388,28 +1579,28 @@ export function RiwayatPage() {
                           role="menuitem"
                           disabled={filteredHistory.length === 0}
                           onClick={() => handleExportJson('filtered')}
-                          className="flex w-full items-center justify-between gap-2 rounded-[2px] px-2.5 py-2 text-left text-[#1e2124] transition-colors hover:bg-[#f7f7f7] disabled:cursor-not-allowed disabled:opacity-45 dark:text-white dark:hover:bg-white/10"
+                          className="flex w-full items-center justify-between gap-2 rounded-[2px] px-2.5 py-2 text-left text-[#16242d] transition-colors hover:bg-[#f3eee2] disabled:cursor-not-allowed disabled:opacity-45 dark:text-[#edf3f5] dark:hover:bg-white/10"
                         >
                           <span className="font-medium">Sesuai Filter Saat Ini</span>
-                          <span className="font-mono tabular-nums text-[10px] text-[#767676] dark:text-[#aaaaaa]">
+                          <span className="font-mono tabular-nums text-[10px] text-[#596870] dark:text-[#8fa3ad]">
                             {filteredHistory.length} baris
                           </span>
                         </button>
                       )}
 
-                      <div className="my-1 border-t border-[#d4d4d4] dark:border-white/15" />
+                      <div className="my-1 border-t border-[#dfd6c3] dark:border-[#c8a86b]/20" />
 
                       <button
                         type="button"
                         role="menuitem"
                         disabled={selectedHistoryItems.length === 0}
                         onClick={() => handleExportJson('selected')}
-                        className="flex w-full items-center justify-between gap-2 rounded-[2px] px-2.5 py-2 text-left transition-colors hover:bg-[#f7f7f7] disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-white/10"
+                        className="flex w-full items-center justify-between gap-2 rounded-[2px] px-2.5 py-2 text-left transition-colors hover:bg-[#f3eee2] disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-white/10"
                       >
-                        <span className="font-medium text-[#1e2124] dark:text-white">
+                        <span className="font-medium text-[#16242d] dark:text-[#edf3f5]">
                           Baris Terpilih (Checklist)
                         </span>
-                        <span className="font-mono tabular-nums text-[10px] text-[#767676] dark:text-[#aaaaaa]">
+                        <span className="font-mono tabular-nums text-[10px] text-[#596870] dark:text-[#8fa3ad]">
                           {selectedHistoryItems.length > 0
                             ? `${selectedHistoryItems.length} baris`
                             : '0 dipilih'}
@@ -1422,33 +1613,313 @@ export function RiwayatPage() {
             </div>
 
             {historyError && (
-              <div className="mb-4 flex items-start gap-2 rounded-[2px] border border-[#ff4136] bg-[#f7f7f7] px-3.5 py-2.5 text-xs text-[#ff4136] dark:bg-[#25292e] dark:text-[#ff5c52]">
+              <div className="mb-4 flex items-start gap-2 rounded-[2px] border border-[#ff4136] bg-[#f3eee2] px-3.5 py-2.5 text-xs text-[#ff4136] dark:bg-[#15232d] dark:text-[#ff5c52]">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
                 <span>{historyError}</span>
               </div>
             )}
 
             {historyLoading ? (
-              <div className="flex flex-col items-center justify-center py-12 text-xs text-[#767676] dark:text-[#aaaaaa]">
-                <Loader2 className="h-6 w-6 animate-spin text-[#1e2124] dark:text-white" strokeWidth={1.75} />
+              <div className="flex flex-col items-center justify-center py-12 text-xs text-[#596870] dark:text-[#8fa3ad]">
+                <Loader2 className="h-6 w-6 animate-spin text-[#16242d] dark:text-[#edf3f5]" strokeWidth={1.75} />
                 <span className="mt-2">Memuat arsip histori dari Google Drive...</span>
               </div>
             ) : filteredHistory.length === 0 ? (
-              <div className="rounded-[2px] border border-dashed border-[#aaaaaa] bg-[#f7f7f7] px-6 py-12 text-center dark:border-white/25 dark:bg-[#181a1e]">
+              <div className="rounded-[2px] border border-dashed border-[#c5b694] bg-[#f3eee2] px-6 py-12 text-center dark:border-[#c8a86b]/40 dark:bg-[#0c141a]">
                 <FolderClock
-                  className="mx-auto h-7 w-7 text-[#767676] dark:text-[#aaaaaa]"
+                  className="mx-auto h-7 w-7 text-[#596870] dark:text-[#8fa3ad]"
                   strokeWidth={1.5}
                 />
-                <h3 className="mt-2.5 text-sm font-semibold text-[#1e2124] dark:text-white">
+                <h3 className="mt-2.5 text-sm font-semibold text-[#16242d] dark:text-[#edf3f5]">
                   {historyItems.length === 0
                     ? 'Belum Ada Histori Analisis di Google Drive'
                     : 'Tidak Ada Histori yang Cocok dengan Filter'}
                 </h3>
-                <p className="mx-auto mt-1 max-w-md text-xs text-[#767676] dark:text-[#aaaaaa]">
+                <p className="mx-auto mt-1 max-w-md text-xs text-[#596870] dark:text-[#8fa3ad]">
                   {historyItems.length === 0
                     ? 'Gunakan tombol "Simpan ke Google Drive" di halaman Analisis CXR atau "Salin" di Tab Dataset Uji Default untuk mengarsipkan citra asli langsung ke folder pilihan Anda di Drive Saya.'
                     : 'Coba ubah kata kunci pencarian atau setel ulang filter kelas, folder, atau bookmark.'}
                 </p>
+              </div>
+            ) : viewMode === 'cards' ? (
+              <div>
+                {/* Deck Card Mode Bar */}
+                {(() => {
+                  const flippedCount = filteredHistory.filter((i) =>
+                    Boolean(flippedHistoryCards[i.id])
+                  ).length;
+                  const allFlipped =
+                    filteredHistory.length > 0 && flippedCount === filteredHistory.length;
+                  return (
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#dfd6c3] bg-[#f3eee2] px-3.5 py-2.5 dark:border-[#c8a86b]/20 dark:bg-[#0c141a]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="caption-mono inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase text-[#16242d] dark:text-[#edf3f5]">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#2b5945] dark:bg-[#5bf4e6]" />
+                          <span>MODE DEK KARTU · HISTORI DRIVE</span>
+                        </span>
+                        <span className="rounded-[2px] border border-[#c5b694]/70 bg-[#fbf9f4] px-2 py-0.5 caption-mono tabular-nums text-[10px] text-[#16242d] dark:border-[#c8a86b]/30 dark:bg-[#15232d] dark:text-[#edf3f5]">
+                          {flippedCount}/{filteredHistory.length} TERBUKA
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (allFlipped) {
+                            setFlippedHistoryCards({});
+                            return;
+                          }
+                          const next: Record<string, boolean> = {};
+                          for (const item of filteredHistory) next[item.id] = true;
+                          setFlippedHistoryCards(next);
+                        }}
+                        className="inline-flex min-h-[30px] items-center gap-1.5 whitespace-nowrap rounded-[4px] bg-[#162731] px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#1f3745] active:bg-[#2c6415] dark:bg-[#e9dfc8] dark:text-[#101d25] dark:hover:bg-white"
+                      >
+                        {allFlipped ? (
+                          <>
+                            <EyeOff className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            <span>Tutup Semua</span>
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            <span>Buka Semua ({filteredHistory.length})</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })()}
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  {filteredHistory.map((item, idx) => {
+                    const isFlipped = Boolean(flippedHistoryCards[item.id]);
+                    const roman = toRoman(idx + 1);
+                    const decimalIdx = `/0.${idx + 1}`;
+                    const folderLabel = item.folderName || ROOT_FOLDER_LABEL;
+                    const driveUrl = getGoogleDriveItemUrl(item.driveFolderId, item.driveFileId);
+
+                    return (
+                      <div
+                        key={item.id}
+                        className="cxr-card-deal-in cxr-card-scene mx-auto h-[480px] w-full max-w-[292px] sm:max-w-none"
+                        style={{ animationDelay: `${Math.min(idx, 11) * 55}ms` }}
+                      >
+                        <div className={`cxr-card-inner ${isFlipped ? 'is-flipped' : ''}`}>
+                          {/* FACE DOWN (CARD BACK — EXACT TAROT DECK BACK DESIGN) */}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFlippedHistoryCards((prev) => ({
+                                ...prev,
+                                [item.id]: !prev[item.id],
+                              }))
+                            }
+                            aria-pressed={isFlipped}
+                            aria-label={`Balik kartu ${roman}: ${item.caseCode}`}
+                            className="cxr-card-face group flex h-full w-full flex-col justify-between rounded-[4px] border border-[#c8a86b]/45 bg-[#0d171f] p-4 text-left text-[#edf3f5] transition-all duration-200 hover:-translate-y-1 hover:border-[#5bf4e6]/75 focus-visible:outline-2 dark:hover:shadow-[0_0_28px_rgba(91,244,230,0.16)]"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-2 rounded-[2px] border border-[#c8a86b]/25 transition-colors group-hover:border-[#c8a86b]/50"
+                            />
+
+                            <div className="relative flex items-center justify-between caption-mono text-[10px] text-[#c8a86b]/85">
+                              <span className="font-semibold text-[#e9dfc8]">KARTU {roman}</span>
+                              <span>{decimalIdx}</span>
+                            </div>
+
+                            <div className="relative flex flex-1 flex-col items-center justify-center gap-3">
+                              <div className="text-white transition-transform duration-300 group-hover:scale-105">
+                                <ClinicalReticleEmblem />
+                              </div>
+                              <div className="max-w-full px-2 text-center">
+                                <div className="truncate font-mono text-xs font-semibold text-white">
+                                  {item.caseCode}
+                                </div>
+                                <div className="mt-0.5 truncate font-mono text-[10px] text-[#aaaaaa]">
+                                  {item.filename}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="relative flex items-center justify-between border-t border-white/15 pt-2.5 caption-mono text-[10px] uppercase text-[#aaaaaa] transition-colors group-hover:text-white">
+                              <span>KLIK UNTUK BALIK</span>
+                              <ArrowRight
+                                className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+                                strokeWidth={1.75}
+                              />
+                            </div>
+                          </button>
+
+                          {/* FACE UP (REVEALED DRIVE HISTORY CARD — EXACT h-[360px]) */}
+                          <div className="cxr-card-face cxr-card-front flex h-full w-full flex-col overflow-hidden rounded-[4px] border border-[#c5b694] bg-[#fbf9f4] text-[#16242d] dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#edf3f5]">
+                            {/* Top Bar */}
+                            <div className="flex items-center justify-between gap-2 border-b border-[#dfd6c3] bg-[#f3eee2] px-3 py-2 dark:border-[#c8a86b]/20 dark:bg-[#15232d]">
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <span className="caption-mono text-[10px] font-semibold text-[#596870] dark:text-[#8fa3ad]">
+                                  {roman}
+                                </span>
+                                <span className="truncate font-mono text-xs font-semibold text-[#16242d] dark:text-[#edf3f5]">
+                                  {item.caseCode}
+                                </span>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleToggleBookmark(item)}
+                                  disabled={togglingBookmarkIds.has(item.id)}
+                                  title={item.isBookmarked ? 'Hapus tanda' : 'Tandai kasus'}
+                                  aria-label={
+                                    item.isBookmarked
+                                      ? `Hapus tanda ${item.caseCode}`
+                                      : `Tandai ${item.caseCode}`
+                                  }
+                                  aria-pressed={item.isBookmarked}
+                                  className={`inline-flex h-6 w-6 items-center justify-center rounded-[2px] border transition-colors ${
+                                    item.isBookmarked
+                                      ? 'border-[#162731] bg-[#162731] text-white dark:border-[#e9dfc8] dark:bg-[#e9dfc8] dark:text-[#101d25]'
+                                      : 'border-transparent text-[#596870] hover:bg-white hover:text-[#16242d] dark:text-[#8fa3ad] dark:hover:bg-[#101a21] dark:hover:text-white'
+                                  }`}
+                                >
+                                  <Bookmark
+                                    className="h-3 w-3"
+                                    strokeWidth={1.75}
+                                    fill={item.isBookmarked ? 'currentColor' : 'none'}
+                                  />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setFlippedHistoryCards((prev) => ({
+                                      ...prev,
+                                      [item.id]: false,
+                                    }))
+                                  }
+                                  title="Tutup kembali kartu"
+                                  aria-label={`Tutup kembali kartu ${roman}`}
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded-[2px] text-[#596870] transition-colors hover:bg-white hover:text-[#16242d] dark:text-[#8fa3ad] dark:hover:bg-[#101a21] dark:hover:text-white"
+                                >
+                                  <RotateCcw className="h-3 w-3" strokeWidth={1.75} />
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Optical CXR Preview from User's Google Drive (loads on flip & shares cache with Inspeksi) */}
+                            <UserDriveThumbnail
+                              driveFileId={item.driveFileId}
+                              sourceDriveFileId={item.sourceDriveFileId}
+                              filename={item.filename}
+                              accessToken={accessToken}
+                              active={isFlipped}
+                              variant="card"
+                              dimensions={item.originalDimensions}
+                            />
+
+                            {/* Body */}
+                            <div className="flex flex-1 flex-col justify-between p-3 text-xs">
+                              <div className="space-y-2">
+                                {/* Prediction & Confidence */}
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    <span className="caption-mono text-[9px] text-[#596870] dark:text-[#8fa3ad]">
+                                      PRED
+                                    </span>
+                                    <ClassPill cxrClass={item.predictedClass} />
+                                  </div>
+                                  <div className="whitespace-nowrap font-mono tabular-nums text-sm font-semibold text-[#16242d] dark:text-[#edf3f5]">
+                                    {formatDecimalId(item.confidence, 2)}%
+                                  </div>
+                                </div>
+
+                                {/* Folder & Latency */}
+                                <div className="flex items-center justify-between gap-2 text-[11px]">
+                                  {driveUrl ? (
+                                    <a
+                                      href={driveUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex max-w-[140px] items-center gap-1 rounded-[2px] border border-[#dfd6c3] bg-[#f3eee2] px-2 py-0.5 text-[10px] font-medium text-[#16242d] transition-colors hover:border-[#162731] dark:border-[#c8a86b]/30 dark:bg-[#15232d] dark:text-[#edf3f5] dark:hover:border-[#5bf4e6]/70"
+                                      title={`Buka folder '${folderLabel}' di Google Drive`}
+                                    >
+                                      <Folder
+                                        className="h-3 w-3 shrink-0 text-[#2b5945] dark:text-[#5bf4e6]"
+                                        strokeWidth={1.75}
+                                      />
+                                      <span className="truncate">{folderLabel}</span>
+                                      <ExternalLink className="h-2.5 w-2.5 shrink-0 opacity-70" />
+                                    </a>
+                                  ) : (
+                                    <span className="inline-flex max-w-[140px] items-center gap-1 rounded-[2px] border border-[#dfd6c3] bg-[#f3eee2] px-2 py-0.5 text-[10px] text-[#596870] dark:border-[#c8a86b]/30 dark:bg-[#15232d] dark:text-[#8fa3ad]">
+                                      <Folder className="h-3 w-3 shrink-0" strokeWidth={1.75} />
+                                      <span className="truncate">{folderLabel}</span>
+                                    </span>
+                                  )}
+                                  {item.fastestLatencyMs != null && (
+                                    <span className="whitespace-nowrap font-mono tabular-nums text-[10px] font-medium text-[#2b5945] dark:text-[#5bf4e6]">
+                                      {formatDecimalId(item.fastestLatencyMs, 2)} ms
+                                    </span>
+                                  )}
+                                </div>
+
+                                {/* Model & File Meta */}
+                                <div className="space-y-0.5 text-[10px]">
+                                  <div className="truncate font-medium text-[#16242d] dark:text-[#edf3f5]">
+                                    {item.modelLabel}
+                                    {item.groundTruth ? ` · GT: ${item.groundTruth}` : ''}
+                                  </div>
+                                  <div
+                                    className="truncate font-mono text-[#596870] dark:text-[#8fa3ad]"
+                                    title={item.filename}
+                                  >
+                                    {item.filename} · {formatBytesId(item.fileSizeBytes)}
+                                  </div>
+                                </div>
+
+                                {/* Clinical Notes */}
+                                <div className="rounded-[2px] border border-[#e8e0cf] bg-[#f3eee2] px-2.5 py-1.5 text-[10px] text-[#596870] dark:border-white/10 dark:bg-[#15232d] dark:text-[#8fa3ad]">
+                                  <p className="line-clamp-2 text-[#16242d] dark:text-[#edf3f5]">
+                                    {item.notes || 'Tidak ada catatan klinis'}
+                                  </p>
+                                </div>
+                              </div>
+
+                              {/* Bottom Actions */}
+                              <div className="mt-2.5 flex items-center gap-1.5 border-t border-[#e8e0cf] pt-2 dark:border-white/10">
+                                <button
+                                  type="button"
+                                  onClick={() => handleInspectUserHistory(item)}
+                                  className="inline-flex min-h-[32px] flex-1 items-center justify-center gap-1.5 rounded-[4px] bg-[#162731] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#1f3745] active:bg-[#2c6415] dark:bg-[#e9dfc8] dark:text-[#101d25] dark:hover:bg-white"
+                                >
+                                  <ScanEye className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                  <span>Inspeksi</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openEditModal(item)}
+                                  title="Edit kode kasus, folder & catatan"
+                                  aria-label={`Edit ${item.caseCode}`}
+                                  className="inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[4px] border border-[#dfd6c3] text-[#596870] transition-colors hover:border-[#162731] hover:text-[#16242d] dark:border-[#c8a86b]/30 dark:text-[#8fa3ad] dark:hover:border-[#5bf4e6]/70 dark:hover:text-white"
+                                >
+                                  <Edit3 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setPendingDeleteIds([item.id])}
+                                  title="Hapus histori & berkas Drive"
+                                  aria-label={`Hapus ${item.caseCode}`}
+                                  className="inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[4px] border border-[#dfd6c3] text-[#ff4136] transition-colors hover:border-[#ff4136] hover:bg-[#ff4136]/10 dark:border-[#c8a86b]/30"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             ) : (
               <>
@@ -1463,18 +1934,25 @@ export function RiwayatPage() {
                         key={item.id}
                         className={`rounded-[2px] border p-3 text-xs transition-colors ${
                           isChecked
-                            ? 'border-[#1e2124] bg-[#f7f7f7] dark:border-white dark:bg-[#25292e]'
-                            : 'border-[#d4d4d4] bg-white dark:border-white/15 dark:bg-[#181a1e]'
+                            ? 'border-[#162731] bg-[#f3eee2] dark:border-[#e9dfc8] dark:bg-[#15232d]'
+                            : 'border-[#dfd6c3] bg-[#fbf9f4] dark:border-[#c8a86b]/20 dark:bg-[#0c141a]'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex min-w-0 items-start gap-2">
+                          <div className="flex min-w-0 items-start gap-2.5">
                             <input
                               type="checkbox"
                               checked={isChecked}
                               onChange={() => toggleSelectOne(item.id)}
                               aria-label={`Pilih ${item.caseCode}`}
                               className="mt-0.5 h-4 w-4 shrink-0 accent-[#1e2124] dark:accent-white"
+                            />
+                            <UserDriveThumbnail
+                              driveFileId={item.driveFileId}
+                              sourceDriveFileId={item.sourceDriveFileId}
+                              filename={item.filename}
+                              accessToken={accessToken}
+                              variant="table"
                             />
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
@@ -1491,8 +1969,8 @@ export function RiwayatPage() {
                                   aria-pressed={item.isBookmarked}
                                   className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] border transition-colors ${
                                     item.isBookmarked
-                                      ? 'border-[#1e2124] bg-[#1e2124] text-white dark:border-white dark:bg-white dark:text-[#1e2124]'
-                                      : 'border-[#d4d4d4] bg-[#f7f7f7] text-[#767676] hover:border-[#1e2124] hover:text-[#1e2124] dark:border-white/20 dark:bg-[#1e2124] dark:text-[#aaaaaa] dark:hover:border-white dark:hover:text-white'
+                                      ? 'border-[#162731] bg-[#162731] text-white dark:border-[#e9dfc8] dark:bg-[#e9dfc8] dark:text-[#101d25]'
+                                      : 'border-[#dfd6c3] bg-[#f3eee2] text-[#596870] hover:border-[#162731] hover:text-[#16242d] dark:border-[#c8a86b]/30 dark:bg-[#101a21] dark:text-[#8fa3ad] dark:hover:border-[#5bf4e6]/70 dark:hover:text-white'
                                   }`}
                                 >
                                   <Bookmark
@@ -1501,7 +1979,7 @@ export function RiwayatPage() {
                                     fill={item.isBookmarked ? 'currentColor' : 'none'}
                                   />
                                 </button>
-                                <span className="font-mono font-semibold text-[#1e2124] dark:text-white">
+                                <span className="font-mono font-semibold text-[#16242d] dark:text-[#edf3f5]">
                                   {item.caseCode}
                                 </span>
                                 {driveUrl ? (
@@ -1509,11 +1987,11 @@ export function RiwayatPage() {
                                     href={driveUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="inline-flex max-w-[155px] items-center gap-1 rounded-[2px] border border-[#d4d4d4] bg-[#f7f7f7] px-1.5 py-0.5 text-[10px] font-medium text-[#1e2124] transition-colors hover:border-[#1e2124] hover:bg-white dark:border-white/20 dark:bg-[#25292e] dark:text-white dark:hover:border-white"
+                                    className="inline-flex max-w-[155px] items-center gap-1 rounded-[2px] border border-[#dfd6c3] bg-[#f3eee2] px-1.5 py-0.5 text-[10px] font-medium text-[#16242d] transition-colors hover:border-[#162731] hover:bg-white dark:border-[#c8a86b]/30 dark:bg-[#15232d] dark:text-[#edf3f5] dark:hover:border-[#5bf4e6]/70"
                                     title={`Buka folder '${folderLabel}' di Google Drive`}
                                   >
                                     <Folder
-                                      className="h-2.5 w-2.5 shrink-0 text-[#2b5945] dark:text-[#5eb88e]"
+                                      className="h-2.5 w-2.5 shrink-0 text-[#2b5945] dark:text-[#5bf4e6]"
                                       strokeWidth={1.75}
                                     />
                                     <span className="truncate">{folderLabel}</span>
@@ -1521,40 +1999,40 @@ export function RiwayatPage() {
                                   </a>
                                 ) : (
                                   <span
-                                    className="inline-flex max-w-[140px] items-center gap-1 rounded-[2px] border border-[#d4d4d4] bg-[#f7f7f7] px-1.5 py-0.5 text-[10px] font-medium text-[#1e2124] dark:border-white/20 dark:bg-[#25292e] dark:text-white"
+                                    className="inline-flex max-w-[140px] items-center gap-1 rounded-[2px] border border-[#dfd6c3] bg-[#f3eee2] px-1.5 py-0.5 text-[10px] font-medium text-[#16242d] dark:border-[#c8a86b]/30 dark:bg-[#15232d] dark:text-[#edf3f5]"
                                     title={folderLabel}
                                   >
                                     <Folder
-                                      className="h-2.5 w-2.5 shrink-0 text-[#2b5945] dark:text-[#5eb88e]"
+                                      className="h-2.5 w-2.5 shrink-0 text-[#2b5945] dark:text-[#5bf4e6]"
                                       strokeWidth={1.75}
                                     />
                                     <span className="truncate">{folderLabel}</span>
                                   </span>
                                 )}
                               </div>
-                              <div className="mt-0.5 truncate text-[11px] text-[#767676] dark:text-[#aaaaaa]">
+                              <div className="mt-0.5 truncate text-[11px] text-[#596870] dark:text-[#8fa3ad]">
                                 {item.filename}
                               </div>
-                              <div className="font-mono tabular-nums text-[10px] text-[#aaaaaa] dark:text-[#767676]">
+                              <div className="font-mono tabular-nums text-[10px] text-[#aaaaaa] dark:text-[#596870]">
                                 {formatDateTimeId(item.createdAt)} · {formatBytesId(item.fileSizeBytes)}
                               </div>
                             </div>
                           </div>
                           <div className="shrink-0 text-right">
                             <ClassPill cxrClass={item.predictedClass} />
-                            <div className="mt-1 font-mono tabular-nums text-xs font-semibold text-[#1e2124] dark:text-white">
+                            <div className="mt-1 font-mono tabular-nums text-xs font-semibold text-[#16242d] dark:text-[#edf3f5]">
                               {formatDecimalId(item.confidence, 2)}%
                             </div>
                           </div>
                         </div>
 
-                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#e5e5e5] pt-2 dark:border-white/15">
-                          <div className="text-[11px] text-[#767676] dark:text-[#aaaaaa]">
-                            <span className="font-medium text-[#1e2124] dark:text-white">
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#e8e0cf] pt-2 dark:border-[#c8a86b]/20">
+                          <div className="text-[11px] text-[#596870] dark:text-[#8fa3ad]">
+                            <span className="font-medium text-[#16242d] dark:text-[#edf3f5]">
                               {item.modelLabel}
                             </span>
                             {item.fastestLatencyMs != null && (
-                              <span className="ml-1.5 font-mono tabular-nums text-[10px] text-[#2b5945] dark:text-[#5eb88e]">
+                              <span className="ml-1.5 font-mono tabular-nums text-[10px] text-[#2b5945] dark:text-[#5bf4e6]">
                                 {formatDecimalId(item.fastestLatencyMs, 2)} ms
                               </span>
                             )}
@@ -1563,27 +2041,15 @@ export function RiwayatPage() {
                             <button
                               type="button"
                               onClick={() => handleInspectUserHistory(item)}
-                              className="inline-flex min-h-[34px] items-center gap-1 rounded-[4px] bg-[#1e2124] px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#1e1f2b] active:bg-[#2c6415] dark:bg-white dark:text-[#1e2124] dark:hover:bg-[#f7f7f7]"
+                              className="inline-flex min-h-[34px] items-center gap-1 rounded-[4px] bg-[#162731] px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#1f3745] active:bg-[#2c6415] dark:bg-[#e9dfc8] dark:text-[#101d25] dark:hover:bg-white"
                             >
                               <ScanEye className="h-3 w-3" strokeWidth={1.75} />
                               <span>Inspeksi</span>
                             </button>
-                            {driveUrl && (
-                              <a
-                                href={driveUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-[4px] border border-[#aaaaaa] bg-white text-[#1e2124] transition-colors hover:bg-[#1e2124] hover:text-white dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:bg-white dark:hover:text-[#1e2124]"
-                                title={`Buka langsung folder '${folderLabel}' di Google Drive`}
-                                aria-label={`Buka folder ${folderLabel} di Google Drive`}
-                              >
-                                <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
-                              </a>
-                            )}
                             <button
                               type="button"
                               onClick={() => openEditModal(item)}
-                              className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-[4px] border border-[#d4d4d4] text-[#767676] transition-colors hover:border-[#1e2124] hover:text-[#1e2124] dark:border-white/20 dark:text-[#aaaaaa] dark:hover:border-white dark:hover:text-white"
+                              className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-[4px] border border-[#dfd6c3] text-[#596870] transition-colors hover:border-[#162731] hover:text-[#16242d] dark:border-[#c8a86b]/30 dark:text-[#8fa3ad] dark:hover:border-[#5bf4e6]/70 dark:hover:text-white"
                               aria-label={`Edit ${item.caseCode}`}
                             >
                               <Edit3 className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -1591,7 +2057,7 @@ export function RiwayatPage() {
                             <button
                               type="button"
                               onClick={() => setPendingDeleteIds([item.id])}
-                              className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-[4px] border border-[#d4d4d4] text-[#ff4136] transition-colors hover:border-[#ff4136] hover:bg-[#ff4136]/10 dark:border-white/20"
+                              className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-[4px] border border-[#dfd6c3] text-[#ff4136] transition-colors hover:border-[#ff4136] hover:bg-[#ff4136]/10 dark:border-[#c8a86b]/30"
                               aria-label={`Hapus ${item.caseCode}`}
                             >
                               <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -1604,9 +2070,9 @@ export function RiwayatPage() {
                 </div>
 
                 {/* Desktop Table (>= md) */}
-                <div className="hidden overflow-x-auto rounded-[2px] border border-[#d4d4d4] dark:border-white/15 md:block">
+                <div className="hidden overflow-x-auto rounded-[2px] border border-[#dfd6c3] dark:border-[#c8a86b]/20 md:block">
                   <table className="w-full min-w-[880px] border-collapse text-left text-xs">
-                  <thead className="border-b border-[#aaaaaa] bg-[#f7f7f7] text-[10px] font-semibold uppercase tracking-wide text-[#767676] dark:border-white/25 dark:bg-[#181a1e] dark:text-[#aaaaaa]">
+                  <thead className="border-b border-[#c5b694] bg-[#f3eee2] text-[10px] font-semibold uppercase tracking-wide text-[#596870] dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#8fa3ad]">
                     <tr>
                       <th className="w-9 px-3 py-2.5">
                         <input
@@ -1617,6 +2083,7 @@ export function RiwayatPage() {
                           className="h-3.5 w-3.5 accent-[#1e2124] dark:accent-white"
                         />
                       </th>
+                      <th className="w-16 px-3 py-2.5">Citra</th>
                       <th className="px-3 py-2.5">Kasus &amp; Berkas</th>
                       <th className="px-3 py-2.5">Folder</th>
                       <th className="px-3 py-2.5">Mode / Model</th>
@@ -1626,7 +2093,7 @@ export function RiwayatPage() {
                       <th className="px-3 py-2.5 text-right">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e5e5e5] bg-white dark:divide-white/10 dark:bg-[#1e2124]">
+                  <tbody className="divide-y divide-[#e8e0cf] bg-[#fbf9f4] dark:divide-[#c8a86b]/15 dark:bg-[#101a21]">
                     {filteredHistory.map((item) => {
                       const isChecked = selectedIds.has(item.id);
                       const folderLabel = item.folderName || ROOT_FOLDER_LABEL;
@@ -1636,8 +2103,8 @@ export function RiwayatPage() {
                           key={item.id}
                           className={`align-middle transition-colors ${
                             isChecked
-                              ? 'bg-[#f7f7f7] dark:bg-[#25292e]'
-                              : 'hover:bg-[#f7f7f7] dark:hover:bg-[#25292e]/70'
+                              ? 'bg-[#f3eee2] dark:bg-[#15232d]'
+                              : 'hover:bg-[#f3eee2] dark:hover:bg-[#15232d]/70'
                           }`}
                         >
                           <td className="px-3 py-2.5">
@@ -1647,6 +2114,15 @@ export function RiwayatPage() {
                               onChange={() => toggleSelectOne(item.id)}
                               aria-label={`Pilih ${item.caseCode}`}
                               className="h-4 w-4 cursor-pointer accent-[#1e2124] dark:accent-white"
+                            />
+                          </td>
+                          <td className="px-3 py-2">
+                            <UserDriveThumbnail
+                              driveFileId={item.driveFileId}
+                              sourceDriveFileId={item.sourceDriveFileId}
+                              filename={item.filename}
+                              accessToken={accessToken}
+                              variant="table"
                             />
                           </td>
                           <td className="px-3 py-2.5">
@@ -1664,8 +2140,8 @@ export function RiwayatPage() {
                                 aria-pressed={item.isBookmarked}
                                 className={`inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[4px] border transition-colors ${
                                   item.isBookmarked
-                                    ? 'border-[#1e2124] bg-[#1e2124] text-white dark:border-white dark:bg-white dark:text-[#1e2124]'
-                                    : 'border-[#d4d4d4] bg-[#f7f7f7] text-[#767676] hover:border-[#1e2124] hover:text-[#1e2124] dark:border-white/20 dark:bg-[#181a1e] dark:text-[#aaaaaa] dark:hover:border-white dark:hover:text-white'
+                                    ? 'border-[#162731] bg-[#162731] text-white dark:border-[#e9dfc8] dark:bg-[#e9dfc8] dark:text-[#101d25]'
+                                    : 'border-[#dfd6c3] bg-[#f3eee2] text-[#596870] hover:border-[#162731] hover:text-[#16242d] dark:border-[#c8a86b]/30 dark:bg-[#0c141a] dark:text-[#8fa3ad] dark:hover:border-[#5bf4e6]/70 dark:hover:text-white'
                                 }`}
                               >
                                 <Bookmark
@@ -1675,13 +2151,13 @@ export function RiwayatPage() {
                                 />
                               </button>
                               <div className="min-w-0">
-                                <div className="font-mono font-semibold text-[#1e2124] dark:text-white">
+                                <div className="font-mono font-semibold text-[#16242d] dark:text-[#edf3f5]">
                                   {item.caseCode}
                                 </div>
-                                <div className="mt-0.5 max-w-[200px] truncate text-[11px] text-[#767676] dark:text-[#aaaaaa]">
+                                <div className="mt-0.5 max-w-[200px] truncate text-[11px] text-[#596870] dark:text-[#8fa3ad]">
                                   {item.filename}
                                 </div>
-                                <div className="font-mono tabular-nums text-[10px] text-[#aaaaaa] dark:text-[#767676]">
+                                <div className="font-mono tabular-nums text-[10px] text-[#aaaaaa] dark:text-[#596870]">
                                   {formatDateTimeId(item.createdAt)} · {formatBytesId(item.fileSizeBytes)}
                                 </div>
                               </div>
@@ -1693,11 +2169,11 @@ export function RiwayatPage() {
                                 href={driveUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex max-w-[160px] items-center gap-1.5 rounded-[4px] border border-[#d4d4d4] bg-[#f7f7f7] px-2 py-1 text-[11px] font-medium text-[#1e2124] transition-colors hover:border-[#1e2124] hover:bg-white dark:border-white/20 dark:bg-[#25292e] dark:text-white dark:hover:border-white"
+                                className="inline-flex max-w-[160px] items-center gap-1.5 rounded-[4px] border border-[#dfd6c3] bg-[#f3eee2] px-2 py-1 text-[11px] font-medium text-[#16242d] transition-colors hover:border-[#162731] hover:bg-white dark:border-[#c8a86b]/30 dark:bg-[#15232d] dark:text-[#edf3f5] dark:hover:border-[#5bf4e6]/70"
                                 title={`Buka folder '${folderLabel}' di Google Drive`}
                               >
                                 <Folder
-                                  className="h-3 w-3 shrink-0 text-[#2b5945] dark:text-[#5eb88e]"
+                                  className="h-3 w-3 shrink-0 text-[#2b5945] dark:text-[#5bf4e6]"
                                   strokeWidth={1.75}
                                 />
                                 <span className="truncate">{folderLabel}</span>
@@ -1705,11 +2181,11 @@ export function RiwayatPage() {
                               </a>
                             ) : (
                               <span
-                                className="inline-flex max-w-[140px] items-center gap-1.5 rounded-[4px] border border-[#d4d4d4] bg-[#f7f7f7] px-2 py-0.5 text-[11px] font-medium text-[#1e2124] dark:border-white/20 dark:bg-[#25292e] dark:text-white"
+                                className="inline-flex max-w-[140px] items-center gap-1.5 rounded-[4px] border border-[#dfd6c3] bg-[#f3eee2] px-2 py-0.5 text-[11px] font-medium text-[#16242d] dark:border-[#c8a86b]/30 dark:bg-[#15232d] dark:text-[#edf3f5]"
                                 title={folderLabel}
                               >
                                 <Folder
-                                  className="h-3 w-3 shrink-0 text-[#2b5945] dark:text-[#5eb88e]"
+                                  className="h-3 w-3 shrink-0 text-[#2b5945] dark:text-[#5bf4e6]"
                                   strokeWidth={1.75}
                                 />
                                 <span className="truncate">{folderLabel}</span>
@@ -1717,11 +2193,11 @@ export function RiwayatPage() {
                             )}
                           </td>
                           <td className="px-3 py-2.5">
-                            <div className="whitespace-nowrap font-medium text-[#1e2124] dark:text-white">
+                            <div className="whitespace-nowrap font-medium text-[#16242d] dark:text-[#edf3f5]">
                               {item.modelLabel}
                             </div>
                             {item.fastestLatencyMs != null && (
-                              <div className="whitespace-nowrap font-mono tabular-nums text-[10px] text-[#2b5945] dark:text-[#5eb88e]">
+                              <div className="whitespace-nowrap font-mono tabular-nums text-[10px] text-[#2b5945] dark:text-[#5bf4e6]">
                                 {formatDecimalId(item.fastestLatencyMs, 2)} ms
                               </div>
                             )}
@@ -1729,15 +2205,15 @@ export function RiwayatPage() {
                           <td className="px-3 py-2.5">
                             <ClassPill cxrClass={item.predictedClass} />
                             {item.groundTruth && (
-                              <div className="mt-1 text-[10px] text-[#767676] dark:text-[#aaaaaa]">
-                                GT: <strong className="text-[#1e2124] dark:text-white">{item.groundTruth}</strong>
+                              <div className="mt-1 text-[10px] text-[#596870] dark:text-[#8fa3ad]">
+                                GT: <strong className="text-[#16242d] dark:text-[#edf3f5]">{item.groundTruth}</strong>
                               </div>
                             )}
                           </td>
-                          <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums font-semibold text-[#1e2124] dark:text-white">
+                          <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums font-semibold text-[#16242d] dark:text-[#edf3f5]">
                             {formatDecimalId(item.confidence, 2)}%
                           </td>
-                          <td className="max-w-[190px] px-3 py-2.5 text-[11px] text-[#767676] dark:text-[#aaaaaa]">
+                          <td className="max-w-[190px] px-3 py-2.5 text-[11px] text-[#596870] dark:text-[#8fa3ad]">
                             <p className="line-clamp-2">{item.notes || '—'}</p>
                           </td>
                           <td className="whitespace-nowrap px-3 py-2.5 text-right">
@@ -1745,28 +2221,16 @@ export function RiwayatPage() {
                               <button
                                 type="button"
                                 onClick={() => handleInspectUserHistory(item)}
-                                className="inline-flex min-h-[30px] items-center gap-1 rounded-[4px] bg-[#1e2124] px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#1e1f2b] active:bg-[#2c6415] dark:bg-white dark:text-[#1e2124] dark:hover:bg-[#f7f7f7]"
+                                className="inline-flex min-h-[30px] items-center gap-1 rounded-[4px] bg-[#162731] px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#1f3745] active:bg-[#2c6415] dark:bg-[#e9dfc8] dark:text-[#101d25] dark:hover:bg-white"
                                 title="Unduh citra asli dari Google Drive dan inspeksi ulang Grad-CAM"
                               >
                                 <ScanEye className="h-3 w-3" strokeWidth={1.75} />
                                 <span>Inspeksi</span>
                               </button>
-                              {driveUrl && (
-                                <a
-                                  href={driveUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border border-[#aaaaaa] bg-white text-[#1e2124] transition-colors hover:bg-[#1e2124] hover:text-white dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:bg-white dark:hover:text-[#1e2124]"
-                                  title={`Buka langsung folder '${folderLabel}' di Google Drive`}
-                                  aria-label={`Buka folder ${folderLabel} di Google Drive`}
-                                >
-                                  <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
-                                </a>
-                              )}
                               <button
                                 type="button"
                                 onClick={() => openEditModal(item)}
-                                className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border border-[#d4d4d4] text-[#767676] transition-colors hover:border-[#1e2124] hover:text-[#1e2124] dark:border-white/20 dark:text-[#aaaaaa] dark:hover:border-white dark:hover:text-white"
+                                className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border border-[#dfd6c3] text-[#596870] transition-colors hover:border-[#162731] hover:text-[#16242d] dark:border-[#c8a86b]/30 dark:text-[#8fa3ad] dark:hover:border-[#5bf4e6]/70 dark:hover:text-white"
                                 title="Edit kode kasus, folder & catatan"
                                 aria-label={`Edit ${item.caseCode}`}
                               >
@@ -1775,7 +2239,7 @@ export function RiwayatPage() {
                               <button
                                 type="button"
                                 onClick={() => setPendingDeleteIds([item.id])}
-                                className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border border-[#d4d4d4] text-[#ff4136] transition-colors hover:border-[#ff4136] hover:bg-[#ff4136]/10 dark:border-white/20"
+                                className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border border-[#dfd6c3] text-[#ff4136] transition-colors hover:border-[#ff4136] hover:bg-[#ff4136]/10 dark:border-[#c8a86b]/30"
                                 title="Hapus histori & berkas Drive"
                                 aria-label={`Hapus ${item.caseCode}`}
                               >
@@ -1798,33 +2262,33 @@ export function RiwayatPage() {
         {activeTab === 'default-dataset' && (
           <div className="p-4 sm:p-5">
             {defaultDataset?.available && defaultDataset.summary && (
-              <div className="mb-4 grid grid-cols-2 divide-y divide-[#d4d4d4] rounded-[2px] border border-[#d4d4d4] bg-[#f7f7f7] text-xs dark:divide-white/15 dark:border-white/15 dark:bg-[#181a1e] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+              <div className="mb-4 grid grid-cols-2 divide-y divide-[#dfd6c3] rounded-[2px] border border-[#dfd6c3] bg-[#f3eee2] text-xs dark:divide-[#c8a86b]/20 dark:border-[#c8a86b]/20 dark:bg-[#0c141a] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
                 <div className="p-3">
-                  <div className="text-[11px] text-[#767676] dark:text-[#aaaaaa]">Total Citra Uji</div>
-                  <div className="mt-0.5 font-mono tabular-nums text-base font-semibold text-[#1e2124] dark:text-white">
+                  <div className="text-[11px] text-[#596870] dark:text-[#8fa3ad]">Total Citra Uji</div>
+                  <div className="mt-0.5 font-mono tabular-nums text-base font-semibold text-[#16242d] dark:text-[#edf3f5]">
                     {defaultDataset.total_items}
                   </div>
                 </div>
                 <div className="p-3">
-                  <div className="text-[11px] text-[#767676] dark:text-[#aaaaaa]">Distribusi Kelas</div>
-                  <div className="mt-0.5 font-mono tabular-nums text-xs font-medium text-[#1e2124] dark:text-white">
+                  <div className="text-[11px] text-[#596870] dark:text-[#8fa3ad]">Distribusi Kelas</div>
+                  <div className="mt-0.5 font-mono tabular-nums text-xs font-medium text-[#16242d] dark:text-[#edf3f5]">
                     N:{defaultDataset.class_counts.Normal} · P:{defaultDataset.class_counts.Pneumonia}{' '}
                     · TB:{defaultDataset.class_counts.Tuberkulosis}
                   </div>
                 </div>
                 <div className="p-3">
-                  <div className="text-[11px] text-[#767676] dark:text-[#aaaaaa]">
+                  <div className="text-[11px] text-[#596870] dark:text-[#8fa3ad]">
                     Akurasi Konsensus
                   </div>
-                  <div className="mt-0.5 font-mono tabular-nums text-base font-semibold text-[#2b5945] dark:text-[#5eb88e]">
+                  <div className="mt-0.5 font-mono tabular-nums text-base font-semibold text-[#2b5945] dark:text-[#5bf4e6]">
                     {formatDecimalId(defaultDataset.summary.accuracy_pct, 2)}%
                   </div>
                 </div>
                 <div className="p-3">
-                  <div className="text-[11px] text-[#767676] dark:text-[#aaaaaa]">
+                  <div className="text-[11px] text-[#596870] dark:text-[#8fa3ad]">
                     Konsensus Penuh (3/3)
                   </div>
-                  <div className="mt-0.5 font-mono tabular-nums text-base font-semibold text-[#1e2124] dark:text-white">
+                  <div className="mt-0.5 font-mono tabular-nums text-base font-semibold text-[#16242d] dark:text-[#edf3f5]">
                     {defaultDataset.summary.unanimous_count}/{defaultDataset.total_items}
                   </div>
                 </div>
@@ -1835,7 +2299,7 @@ export function RiwayatPage() {
             <div className="mb-4 flex flex-wrap items-center gap-2">
               <div className="relative min-w-[240px] flex-1 sm:max-w-md">
                 <Search
-                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#767676]"
+                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#596870]"
                   strokeWidth={1.75}
                 />
                 <input
@@ -1843,14 +2307,14 @@ export function RiwayatPage() {
                   value={datasetSearch}
                   onChange={(e) => setDatasetSearch(e.target.value)}
                   placeholder="Cari kode, berkas, ground truth, prediksi, keyakinan, model..."
-                  className="min-h-[38px] w-full rounded-[4px] border border-[#aaaaaa] bg-[#f7f7f7] py-1.5 pr-8 pl-8 text-xs text-[#1e2124] placeholder:text-[#aaaaaa] focus:bg-white dark:border-white/25 dark:bg-[#181a1e] dark:text-white dark:placeholder:text-[#767676] dark:focus:bg-[#1e2124]"
+                  className="min-h-[38px] w-full rounded-[4px] border border-[#c5b694] bg-[#f3eee2] py-1.5 pr-8 pl-8 text-xs text-[#16242d] placeholder:text-[#aaaaaa] focus:bg-white dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:placeholder:text-[#596870] dark:focus:bg-[#101a21]"
                 />
                 {datasetSearch && (
                   <button
                     type="button"
                     onClick={() => setDatasetSearch('')}
                     aria-label="Hapus kata kunci pencarian dataset"
-                    className="absolute top-1/2 right-1.5 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[2px] text-[#767676] hover:bg-white hover:text-[#1e2124] dark:hover:bg-white/10 dark:hover:text-white"
+                    className="absolute top-1/2 right-1.5 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[2px] text-[#596870] hover:bg-white hover:text-[#16242d] dark:hover:bg-white/10 dark:hover:text-white"
                   >
                     <X className="h-3.5 w-3.5" strokeWidth={1.75} />
                   </button>
@@ -1861,7 +2325,7 @@ export function RiwayatPage() {
                 value={gtFilter}
                 onChange={(e) => setGtFilter(e.target.value as 'all' | CXRClass)}
                 aria-label="Filter Ground Truth"
-                className="min-h-[36px] rounded-[4px] border border-[#aaaaaa] bg-[#f7f7f7] px-2.5 text-xs text-[#1e2124] transition-colors hover:bg-white focus:bg-white dark:border-white/25 dark:bg-[#181a1e] dark:text-white dark:hover:bg-[#25292e] dark:focus:bg-[#1e2124]"
+                className="min-h-[36px] rounded-[4px] border border-[#c5b694] bg-[#f3eee2] px-2.5 text-xs text-[#16242d] transition-colors hover:bg-white focus:bg-white dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:hover:bg-[#15232d] dark:focus:bg-[#101a21]"
               >
                 <option value="all">Ground Truth: Semua</option>
                 {CLASS_ORDER.map((cls) => (
@@ -1875,7 +2339,7 @@ export function RiwayatPage() {
                 value={predFilter}
                 onChange={(e) => setPredFilter(e.target.value as 'all' | CXRClass)}
                 aria-label="Filter Prediksi"
-                className="min-h-[36px] rounded-[4px] border border-[#aaaaaa] bg-[#f7f7f7] px-2.5 text-xs text-[#1e2124] transition-colors hover:bg-white focus:bg-white dark:border-white/25 dark:bg-[#181a1e] dark:text-white dark:hover:bg-[#25292e] dark:focus:bg-[#1e2124]"
+                className="min-h-[36px] rounded-[4px] border border-[#c5b694] bg-[#f3eee2] px-2.5 text-xs text-[#16242d] transition-colors hover:bg-white focus:bg-white dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:hover:bg-[#15232d] dark:focus:bg-[#101a21]"
               >
                 <option value="all">Prediksi: Semua</option>
                 {CLASS_ORDER.map((cls) => (
@@ -1889,7 +2353,7 @@ export function RiwayatPage() {
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as DefaultStatusFilter)}
                 aria-label="Filter Kondisi Kasus"
-                className="min-h-[36px] rounded-[4px] border border-[#aaaaaa] bg-[#f7f7f7] px-2.5 text-xs text-[#1e2124] transition-colors hover:bg-white focus:bg-white dark:border-white/25 dark:bg-[#181a1e] dark:text-white dark:hover:bg-[#25292e] dark:focus:bg-[#1e2124]"
+                className="min-h-[36px] rounded-[4px] border border-[#c5b694] bg-[#f3eee2] px-2.5 text-xs text-[#16242d] transition-colors hover:bg-white focus:bg-white dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:hover:bg-[#15232d] dark:focus:bg-[#101a21]"
               >
                 <option value="all">Status: Semua Kasus</option>
                 <option value="misclassified">Hanya Salah Prediksi</option>
@@ -1900,7 +2364,7 @@ export function RiwayatPage() {
             {copyAuthError && (
               <div
                 role="alert"
-                className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#9a6700]/55 bg-[#f7f7f7] px-3.5 py-2.5 text-xs text-[#1e2124] dark:border-[#d99b26]/55 dark:bg-[#25292e] dark:text-white"
+                className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#9a6700]/55 bg-[#f3eee2] px-3.5 py-2.5 text-xs text-[#16242d] dark:border-[#d99b26]/55 dark:bg-[#15232d] dark:text-[#edf3f5]"
               >
                 <div className="flex items-center gap-2">
                   <KeyRound className="h-4 w-4 shrink-0 text-[#9a6700] dark:text-[#e8ad38]" strokeWidth={1.75} />
@@ -1913,7 +2377,7 @@ export function RiwayatPage() {
                       if (tok) setCopyAuthError(null);
                     });
                   }}
-                  className="inline-flex min-h-[30px] items-center gap-1.5 whitespace-nowrap rounded-[4px] bg-[#1e2124] px-3 py-1 text-[11px] font-medium text-white hover:bg-[#1e1f2b] dark:bg-white dark:text-[#1e2124]"
+                  className="inline-flex min-h-[30px] items-center gap-1.5 whitespace-nowrap rounded-[4px] bg-[#162731] px-3 py-1 text-[11px] font-medium text-white hover:bg-[#1f3745] dark:bg-[#e9dfc8] dark:text-[#101d25]"
                 >
                   <RefreshCw className="h-3 w-3" strokeWidth={1.75} />
                   <span>Perbarui Sesi Google</span>
@@ -1922,30 +2386,279 @@ export function RiwayatPage() {
             )}
 
             {datasetError && (
-              <div className="mb-4 flex items-start gap-2 rounded-[2px] border border-[#ff4136] bg-[#f7f7f7] px-3.5 py-2.5 text-xs text-[#ff4136] dark:bg-[#25292e] dark:text-[#ff5c52]">
+              <div className="mb-4 flex items-start gap-2 rounded-[2px] border border-[#ff4136] bg-[#f3eee2] px-3.5 py-2.5 text-xs text-[#ff4136] dark:bg-[#15232d] dark:text-[#ff5c52]">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
                 <span>{datasetError}</span>
               </div>
             )}
 
             {datasetLoading ? (
-              <div className="flex flex-col items-center justify-center py-12 text-xs text-[#767676] dark:text-[#aaaaaa]">
-                <Loader2 className="h-6 w-6 animate-spin text-[#1e2124] dark:text-white" strokeWidth={1.75} />
+              <div className="flex flex-col items-center justify-center py-12 text-xs text-[#596870] dark:text-[#8fa3ad]">
+                <Loader2 className="h-6 w-6 animate-spin text-[#16242d] dark:text-[#edf3f5]" strokeWidth={1.75} />
                 <span className="mt-2">Memuat manifest dataset uji bawaan...</span>
               </div>
             ) : !defaultDataset?.available ? (
-              <div className="rounded-[2px] border border-dashed border-[#aaaaaa] bg-[#f7f7f7] px-6 py-10 text-center text-xs text-[#767676] dark:border-white/25 dark:bg-[#181a1e] dark:text-[#aaaaaa]">
+              <div className="rounded-[2px] border border-dashed border-[#c5b694] bg-[#f3eee2] px-6 py-10 text-center text-xs text-[#596870] dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#8fa3ad]">
                 {defaultDataset?.message || 'Manifest dataset uji belum tersedia di backend.'}
               </div>
             ) : paginatedDefaultItems.length === 0 ? (
-              <div className="rounded-[2px] border border-dashed border-[#aaaaaa] bg-[#f7f7f7] px-6 py-10 text-center text-xs text-[#767676] dark:border-white/25 dark:bg-[#181a1e] dark:text-[#aaaaaa]">
+              <div className="rounded-[2px] border border-dashed border-[#c5b694] bg-[#f3eee2] px-6 py-10 text-center text-xs text-[#596870] dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#8fa3ad]">
                 Tidak ada citra uji yang cocok dengan kriteria filter saat ini.
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto rounded-[2px] border border-[#d4d4d4] dark:border-white/15">
+                {viewMode === 'cards' ? (
+                  <div>
+                    {/* Deck Card Mode Bar for Default Dataset */}
+                    {(() => {
+                      const flippedCount = paginatedDefaultItems.filter((i) =>
+                        Boolean(flippedDatasetCards[i.drive_file_id])
+                      ).length;
+                      const allFlipped =
+                        paginatedDefaultItems.length > 0 &&
+                        flippedCount === paginatedDefaultItems.length;
+                      return (
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#dfd6c3] bg-[#f3eee2] px-3.5 py-2.5 dark:border-[#c8a86b]/20 dark:bg-[#0c141a]">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="caption-mono inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase text-[#16242d] dark:text-[#edf3f5]">
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#2b5945] dark:bg-[#5bf4e6]" />
+                              <span>MODE DEK KARTU · DATASET UJI HALAMAN {safePage}</span>
+                            </span>
+                            <span className="rounded-[2px] border border-[#c5b694]/70 bg-[#fbf9f4] px-2 py-0.5 caption-mono tabular-nums text-[10px] text-[#16242d] dark:border-[#c8a86b]/30 dark:bg-[#15232d] dark:text-[#edf3f5]">
+                              {flippedCount}/{paginatedDefaultItems.length} TERBUKA
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (allFlipped) {
+                                setFlippedDatasetCards({});
+                                return;
+                              }
+                              const next: Record<string, boolean> = {};
+                              for (const item of paginatedDefaultItems) {
+                                next[item.drive_file_id] = true;
+                              }
+                              setFlippedDatasetCards(next);
+                            }}
+                            className="inline-flex min-h-[30px] items-center gap-1.5 whitespace-nowrap rounded-[4px] bg-[#162731] px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#1f3745] active:bg-[#2c6415] dark:bg-[#e9dfc8] dark:text-[#101d25] dark:hover:bg-white"
+                          >
+                            {allFlipped ? (
+                              <>
+                                <EyeOff className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                <span>Tutup Semua</span>
+                              </>
+                            ) : (
+                              <>
+                                <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                <span>Buka Semua ({paginatedDefaultItems.length})</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      );
+                    })()}
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                      {paginatedDefaultItems.map((item, idx) => {
+                        const isFlipped = Boolean(flippedDatasetCards[item.drive_file_id]);
+                        const isCopying = copyingFileId === item.drive_file_id;
+                        const isSavedInDrive = isDefaultItemSavedInDrive(item);
+                        const roman = toRoman(idx + 1);
+                        const decimalIdx = `/0.${idx + 1}`;
+
+                        return (
+                          <div
+                            key={`${safePage}-${item.drive_file_id}`}
+                            className="cxr-card-deal-in cxr-card-scene mx-auto h-[480px] w-full max-w-[292px] sm:max-w-none"
+                            style={{ animationDelay: `${Math.min(idx, 14) * 45}ms` }}
+                          >
+                            <div className={`cxr-card-inner ${isFlipped ? 'is-flipped' : ''}`}>
+                              {/* FACE DOWN (CARD BACK — EXACT TAROT DECK BACK DESIGN) */}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setFlippedDatasetCards((prev) => ({
+                                    ...prev,
+                                    [item.drive_file_id]: !prev[item.drive_file_id],
+                                  }))
+                                }
+                                aria-pressed={isFlipped}
+                                aria-label={`Balik kartu ${roman}: ${item.case_code}`}
+                                className="cxr-card-face group flex h-full w-full flex-col justify-between rounded-[4px] border border-[#c8a86b]/45 bg-[#0d171f] p-4 text-left text-[#edf3f5] transition-all duration-200 hover:-translate-y-1 hover:border-[#5bf4e6]/75 focus-visible:outline-2 dark:hover:shadow-[0_0_28px_rgba(91,244,230,0.16)]"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute inset-2 rounded-[2px] border border-[#c8a86b]/25 transition-colors group-hover:border-[#c8a86b]/50"
+                                />
+
+                                <div className="relative flex items-center justify-between caption-mono text-[10px] text-[#c8a86b]/85">
+                                  <span className="font-semibold text-[#e9dfc8]">KARTU {roman}</span>
+                                  <span>{decimalIdx}</span>
+                                </div>
+
+                                <div className="relative flex flex-1 flex-col items-center justify-center gap-3">
+                                  <div className="text-white transition-transform duration-300 group-hover:scale-105">
+                                    <ClinicalReticleEmblem />
+                                  </div>
+                                  <div className="max-w-full px-2 text-center">
+                                    <div className="truncate font-mono text-xs font-semibold text-white">
+                                      {item.case_code}
+                                    </div>
+                                    <div className="mt-0.5 truncate font-mono text-[10px] text-[#aaaaaa]">
+                                      {item.filename}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="relative flex items-center justify-between border-t border-white/15 pt-2.5 caption-mono text-[10px] uppercase text-[#aaaaaa] transition-colors group-hover:text-white">
+                                  <span>KLIK UNTUK BALIK</span>
+                                  <ArrowRight
+                                    className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+                                    strokeWidth={1.75}
+                                  />
+                                </div>
+                              </button>
+
+                              {/* FACE UP (REVEALED DATASET CARD — EXACT h-[360px]) */}
+                              <div className="cxr-card-face cxr-card-front flex h-full w-full flex-col overflow-hidden rounded-[4px] border border-[#c5b694] bg-[#fbf9f4] text-[#16242d] dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#edf3f5]">
+                                {/* Top Bar */}
+                                <div className="flex items-center justify-between gap-2 border-b border-[#dfd6c3] bg-[#f3eee2] px-3 py-2 dark:border-[#c8a86b]/20 dark:bg-[#15232d]">
+                                  <div className="flex min-w-0 items-center gap-1.5">
+                                    <span className="caption-mono text-[10px] font-semibold text-[#596870] dark:text-[#8fa3ad]">
+                                      {roman}
+                                    </span>
+                                    <span className="truncate font-mono text-xs font-semibold text-[#16242d] dark:text-[#edf3f5]">
+                                      {item.case_code}
+                                    </span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setFlippedDatasetCards((prev) => ({
+                                        ...prev,
+                                        [item.drive_file_id]: false,
+                                      }))
+                                    }
+                                    title="Tutup kembali kartu"
+                                    aria-label={`Tutup kembali kartu ${roman}`}
+                                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] text-[#596870] transition-colors hover:bg-white hover:text-[#16242d] dark:text-[#8fa3ad] dark:hover:bg-[#101a21] dark:hover:text-white"
+                                  >
+                                    <RotateCcw className="h-3 w-3" strokeWidth={1.75} />
+                                  </button>
+                                </div>
+
+                                {/* Optical CXR Thumbnail (loads on flip for zero lag) */}
+                                <div className="relative h-[214px] w-full shrink-0 border-b border-[#dfd6c3] bg-[#080f14] dark:border-[#c8a86b]/20">
+                                  {isFlipped ? (
+                                    <img
+                                      src={getDriveProxyThumbnailUrl(item.drive_file_id)}
+                                      alt={item.filename}
+                                      loading="lazy"
+                                      decoding="async"
+                                      className="h-full w-full object-contain"
+                                    />
+                                  ) : (
+                                    <div className="flex h-full items-center justify-center">
+                                      <FileImage className="h-5 w-5 text-[#596870]" strokeWidth={1.5} />
+                                    </div>
+                                  )}
+                                  {!item.is_correct && (
+                                    <span className="absolute top-2 left-2 rounded-[2px] border border-[#ff4136] bg-[#0d171f]/90 px-1.5 py-0.5 caption-mono text-[9px] font-semibold uppercase text-[#ff5c52]">
+                                      SALAH
+                                    </span>
+                                  )}
+                                  <span className="absolute right-2 bottom-2 rounded-[2px] border border-white/15 bg-[#0d171f]/85 px-1.5 py-0.5 font-mono tabular-nums text-[9px] text-[#aaaaaa]">
+                                    {item.original_dimensions.width}×{item.original_dimensions.height}
+                                  </span>
+                                </div>
+
+                                {/* Telemetry & Actions */}
+                                <div className="flex flex-1 flex-col justify-between p-3">
+                                  <div className="space-y-2">
+                                    <div className="flex items-center justify-between gap-1.5">
+                                      <div className="flex flex-wrap items-center gap-1">
+                                        <span className="caption-mono text-[9px] text-[#596870] dark:text-[#8fa3ad]">
+                                          PRED
+                                        </span>
+                                        <ClassPill cxrClass={item.predicted_class} />
+                                      </div>
+                                      <span className="whitespace-nowrap font-mono tabular-nums text-sm font-semibold text-[#16242d] dark:text-[#edf3f5]">
+                                        {formatDecimalId(item.confidence, 2)}%
+                                      </span>
+                                    </div>
+
+                                    <div className="flex items-center justify-between gap-2 text-[10px]">
+                                      <span className="text-[#596870] dark:text-[#8fa3ad]">
+                                        GT:{' '}
+                                        <strong className="text-[#16242d] dark:text-[#edf3f5]">
+                                          {item.ground_truth}
+                                        </strong>
+                                      </span>
+                                      <span className="font-mono tabular-nums text-[#2b5945] dark:text-[#5bf4e6]">
+                                        {item.is_unanimous ? 'Sepakat 3/3' : 'Berbeda'} ·{' '}
+                                        {formatDecimalId(item.fastest_latency_ms, 2)} ms
+                                      </span>
+                                    </div>
+
+                                    <div
+                                      className="truncate font-mono text-[10px] text-[#596870] dark:text-[#8fa3ad]"
+                                      title={item.filename}
+                                    >
+                                      {item.filename} · {formatBytesId(item.file_size_bytes)}
+                                    </div>
+                                  </div>
+
+                                  <div className="mt-2.5 flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleInspectDefaultItem(item)}
+                                      className="inline-flex min-h-[32px] flex-1 items-center justify-center gap-1 rounded-[4px] bg-[#162731] px-2 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#1f3745] active:bg-[#2c6415] dark:bg-[#e9dfc8] dark:text-[#101d25] dark:hover:bg-white"
+                                    >
+                                      <ScanEye className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                                      <span>Inspeksi</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isCopying || isSavedInDrive}
+                                      onClick={() => void handleOpenCopyModal(item)}
+                                      className={`inline-flex min-h-[32px] items-center justify-center gap-1 whitespace-nowrap rounded-[4px] border px-2 py-1 text-[11px] font-medium transition-colors ${
+                                        isSavedInDrive
+                                          ? 'cursor-default border-[#2b5945]/50 bg-[#f3eee2] text-[#16242d] dark:border-[#5bf4e6]/55/60 dark:bg-[#15232d] dark:text-[#edf3f5]'
+                                          : 'border-[#c5b694] bg-[#fbf9f4] text-[#16242d] hover:bg-[#f3eee2] disabled:opacity-60 dark:border-[#c8a86b]/40 dark:bg-transparent dark:text-[#edf3f5] dark:hover:bg-white/10'
+                                      }`}
+                                      title={
+                                        isSavedInDrive
+                                          ? 'Sudah tersimpan di Google Drive'
+                                          : 'Salin ke Drive Saya'
+                                      }
+                                    >
+                                      {isCopying ? (
+                                        <Loader2 className="h-3 w-3 animate-spin" strokeWidth={1.75} />
+                                      ) : isSavedInDrive ? (
+                                        <Check
+                                          className="h-3 w-3 text-[#2b5945] dark:text-[#5bf4e6]"
+                                          strokeWidth={1.75}
+                                        />
+                                      ) : (
+                                        <CopyPlus className="h-3 w-3" strokeWidth={1.75} />
+                                      )}
+                                      <span>{isSavedInDrive ? 'Tersimpan' : 'Salin'}</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                <div className="overflow-x-auto rounded-[2px] border border-[#dfd6c3] dark:border-[#c8a86b]/20">
                   <table className="w-full min-w-[820px] border-collapse text-left text-xs">
-                    <thead className="border-b border-[#aaaaaa] bg-[#f7f7f7] text-[10px] font-semibold uppercase tracking-wide text-[#767676] dark:border-white/25 dark:bg-[#181a1e] dark:text-[#aaaaaa]">
+                    <thead className="border-b border-[#c5b694] bg-[#f3eee2] text-[10px] font-semibold uppercase tracking-wide text-[#596870] dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#8fa3ad]">
                       <tr>
                         <th className="w-16 px-3 py-2.5">Citra</th>
                         <th className="px-3 py-2.5">Kode &amp; Berkas</th>
@@ -1956,14 +2669,14 @@ export function RiwayatPage() {
                         <th className="px-3 py-2.5 text-right">Aksi</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#e5e5e5] bg-white dark:divide-white/10 dark:bg-[#1e2124]">
+                    <tbody className="divide-y divide-[#e8e0cf] bg-[#fbf9f4] dark:divide-[#c8a86b]/15 dark:bg-[#101a21]">
                       {paginatedDefaultItems.map((item) => {
                         const isCopying = copyingFileId === item.drive_file_id;
                         const isSavedInDrive = isDefaultItemSavedInDrive(item);
                         return (
                           <tr
                             key={item.drive_file_id}
-                            className="align-middle transition-colors hover:bg-[#f7f7f7] dark:hover:bg-[#25292e]/70"
+                            className="align-middle transition-colors hover:bg-[#f3eee2] dark:hover:bg-[#15232d]/70"
                           >
                             <td className="px-3 py-2">
                               <DatasetThumbnail
@@ -1972,13 +2685,13 @@ export function RiwayatPage() {
                               />
                             </td>
                             <td className="px-3 py-2">
-                              <div className="font-mono font-semibold text-[#1e2124] dark:text-white">
+                              <div className="font-mono font-semibold text-[#16242d] dark:text-[#edf3f5]">
                                 {item.case_code}
                               </div>
-                              <div className="max-w-[180px] truncate text-[11px] text-[#767676] dark:text-[#aaaaaa]">
+                              <div className="max-w-[180px] truncate text-[11px] text-[#596870] dark:text-[#8fa3ad]">
                                 {item.filename}
                               </div>
-                              <div className="font-mono tabular-nums text-[10px] text-[#aaaaaa] dark:text-[#767676]">
+                              <div className="font-mono tabular-nums text-[10px] text-[#aaaaaa] dark:text-[#596870]">
                                 {item.original_dimensions.width}×{item.original_dimensions.height} ·{' '}
                                 {formatBytesId(item.file_size_bytes)}
                               </div>
@@ -1990,20 +2703,20 @@ export function RiwayatPage() {
                               <div className="flex items-center gap-1.5">
                                 <ClassPill cxrClass={item.predicted_class} />
                                 {!item.is_correct && (
-                                  <span className="whitespace-nowrap rounded-[2px] border border-[#ff4136]/60 bg-[#f7f7f7] px-1.5 py-0.5 text-[10px] font-semibold text-[#ff4136] dark:bg-[#25292e] dark:text-[#ff5c52]">
+                                  <span className="whitespace-nowrap rounded-[2px] border border-[#ff4136]/60 bg-[#f3eee2] px-1.5 py-0.5 text-[10px] font-semibold text-[#ff4136] dark:bg-[#15232d] dark:text-[#ff5c52]">
                                     Salah
                                   </span>
                                 )}
                               </div>
                             </td>
-                            <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums font-semibold text-[#1e2124] dark:text-white">
+                            <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums font-semibold text-[#16242d] dark:text-[#edf3f5]">
                               {formatDecimalId(item.confidence, 2)}%
                             </td>
                             <td className="px-3 py-2">
-                              <div className="whitespace-nowrap text-[11px] font-medium text-[#1e2124] dark:text-white">
+                              <div className="whitespace-nowrap text-[11px] font-medium text-[#16242d] dark:text-[#edf3f5]">
                                 {item.is_unanimous ? 'Sepakat 3/3' : 'Tidak Penuh'}
                               </div>
-                              <div className="whitespace-nowrap font-mono tabular-nums text-[10px] text-[#2b5945] dark:text-[#5eb88e]">
+                              <div className="whitespace-nowrap font-mono tabular-nums text-[10px] text-[#2b5945] dark:text-[#5bf4e6]">
                                 {item.fastest_model} · {formatDecimalId(item.fastest_latency_ms, 2)}{' '}
                                 ms
                               </div>
@@ -2013,7 +2726,7 @@ export function RiwayatPage() {
                                 <button
                                   type="button"
                                   onClick={() => handleInspectDefaultItem(item)}
-                                  className="inline-flex min-h-[30px] items-center gap-1 rounded-[4px] bg-[#1e2124] px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#1e1f2b] active:bg-[#2c6415] dark:bg-white dark:text-[#1e2124] dark:hover:bg-[#f7f7f7]"
+                                  className="inline-flex min-h-[30px] items-center gap-1 rounded-[4px] bg-[#162731] px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#1f3745] active:bg-[#2c6415] dark:bg-[#e9dfc8] dark:text-[#101d25] dark:hover:bg-white"
                                 >
                                   <ScanEye className="h-3 w-3" strokeWidth={1.75} />
                                   <span>Inspeksi / Tes Ulang</span>
@@ -2024,8 +2737,8 @@ export function RiwayatPage() {
                                   onClick={() => void handleOpenCopyModal(item)}
                                   className={`inline-flex min-h-[30px] items-center gap-1 rounded-[4px] border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                                     isSavedInDrive
-                                      ? 'cursor-default border-[#2b5945]/50 bg-[#f7f7f7] text-[#1e2124] dark:border-[#4c9674]/60 dark:bg-[#25292e] dark:text-white'
-                                      : 'border-[#aaaaaa] bg-white text-[#1e2124] hover:bg-[#f7f7f7] disabled:opacity-60 dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:bg-white/10'
+                                      ? 'cursor-default border-[#2b5945]/50 bg-[#f3eee2] text-[#16242d] dark:border-[#5bf4e6]/55/60 dark:bg-[#15232d] dark:text-[#edf3f5]'
+                                      : 'border-[#c5b694] bg-[#fbf9f4] text-[#16242d] hover:bg-[#f3eee2] disabled:opacity-60 dark:border-[#c8a86b]/40 dark:bg-transparent dark:text-[#edf3f5] dark:hover:bg-white/10'
                                   }`}
                                   title={
                                     isSavedInDrive
@@ -2036,7 +2749,7 @@ export function RiwayatPage() {
                                   {isCopying ? (
                                     <Loader2 className="h-3 w-3 animate-spin" strokeWidth={1.75} />
                                   ) : isSavedInDrive ? (
-                                    <Check className="h-3 w-3 text-[#2b5945] dark:text-[#5eb88e]" strokeWidth={1.75} />
+                                    <Check className="h-3 w-3 text-[#2b5945] dark:text-[#5bf4e6]" strokeWidth={1.75} />
                                   ) : (
                                     <CopyPlus className="h-3 w-3" strokeWidth={1.75} />
                                   )}
@@ -2056,9 +2769,10 @@ export function RiwayatPage() {
                     </tbody>
                   </table>
                 </div>
+                )}
 
                 {/* Pagination Bar */}
-                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#767676] dark:text-[#aaaaaa]">
+                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#596870] dark:text-[#8fa3ad]">
                   <span className="font-mono tabular-nums text-[11px]">
                     Menampilkan {(safePage - 1) * PAGE_SIZE + 1}–
                     {Math.min(safePage * PAGE_SIZE, filteredDefaultItems.length)} dari{' '}
@@ -2069,20 +2783,26 @@ export function RiwayatPage() {
                     <button
                       type="button"
                       disabled={safePage <= 1}
-                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                      className="inline-flex min-h-[34px] items-center gap-1 rounded-[4px] border border-[#aaaaaa] bg-white px-2.5 py-1 text-xs font-medium text-[#1e2124] transition-colors hover:bg-[#f7f7f7] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/25 dark:bg-[#181a1e] dark:text-white dark:hover:bg-[#25292e]"
+                      onClick={() => {
+                        setCurrentPage((p) => Math.max(1, p - 1));
+                        setFlippedDatasetCards({});
+                      }}
+                      className="inline-flex min-h-[34px] items-center gap-1 rounded-[4px] border border-[#c5b694] bg-[#fbf9f4] px-2.5 py-1 text-xs font-medium text-[#16242d] transition-colors hover:bg-[#f3eee2] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:hover:bg-[#15232d]"
                     >
                       <ChevronLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
                       <span>Sebelumnya</span>
                     </button>
-                    <span className="px-2 font-mono tabular-nums text-xs font-semibold text-[#1e2124] dark:text-white">
+                    <span className="px-2 font-mono tabular-nums text-xs font-semibold text-[#16242d] dark:text-[#edf3f5]">
                       {safePage} / {totalPages}
                     </span>
                     <button
                       type="button"
                       disabled={safePage >= totalPages}
-                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                      className="inline-flex min-h-[34px] items-center gap-1 rounded-[4px] border border-[#aaaaaa] bg-white px-2.5 py-1 text-xs font-medium text-[#1e2124] transition-colors hover:bg-[#f7f7f7] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/25 dark:bg-[#181a1e] dark:text-white dark:hover:bg-[#25292e]"
+                      onClick={() => {
+                        setCurrentPage((p) => Math.min(totalPages, p + 1));
+                        setFlippedDatasetCards({});
+                      }}
+                      className="inline-flex min-h-[34px] items-center gap-1 rounded-[4px] border border-[#c5b694] bg-[#fbf9f4] px-2.5 py-1 text-xs font-medium text-[#16242d] transition-colors hover:bg-[#f3eee2] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:hover:bg-[#15232d]"
                     >
                       <span>Berikutnya</span>
                       <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -2098,25 +2818,25 @@ export function RiwayatPage() {
       {/* ==================== MODAL EDIT HISTORI ==================== */}
       {editingItem && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d0f11]/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#080f14]/75 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Edit Entri Histori"
           onClick={() => !isSavingEdit && setEditingItem(null)}
         >
           <div
-            className="w-full max-w-md overflow-hidden rounded-[2px] border border-[#aaaaaa] bg-white shadow-[0_8px_24px_rgba(0,0,0,0.18)] dark:border-white/25 dark:bg-[#1e2124]"
+            className="w-full max-w-md overflow-hidden rounded-[2px] border border-[#c5b694] bg-[#fbf9f4] shadow-[0_8px_24px_rgba(0,0,0,0.18)] dark:border-[#c8a86b]/40 dark:bg-[#101a21]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#d4d4d4] px-5 py-3.5 dark:border-white/15">
-              <h3 className="text-sm font-semibold text-[#1e2124] dark:text-white">
+            <div className="flex items-center justify-between border-b border-[#dfd6c3] px-5 py-3.5 dark:border-[#c8a86b]/20">
+              <h3 className="text-sm font-semibold text-[#16242d] dark:text-[#edf3f5]">
                 Edit Detail Kasus Histori
               </h3>
               <button
                 type="button"
                 disabled={isSavingEdit}
                 onClick={() => setEditingItem(null)}
-                className="rounded-[4px] p-1 text-[#767676] hover:bg-[#f7f7f7] hover:text-[#1e2124] dark:text-[#aaaaaa] dark:hover:bg-white/10 dark:hover:text-white"
+                className="rounded-[4px] p-1 text-[#596870] hover:bg-[#f3eee2] hover:text-[#16242d] dark:text-[#8fa3ad] dark:hover:bg-white/10 dark:hover:text-white"
               >
                 <X className="h-4 w-4" strokeWidth={1.75} />
               </button>
@@ -2124,19 +2844,19 @@ export function RiwayatPage() {
 
             <div className="space-y-3 p-5 text-xs">
               <div>
-                <label className="mb-1 block font-medium text-[#767676] dark:text-[#aaaaaa]">
+                <label className="mb-1 block font-medium text-[#596870] dark:text-[#8fa3ad]">
                   Kode Kasus
                 </label>
                 <input
                   type="text"
                   value={editCaseCode}
                   onChange={(e) => setEditCaseCode(e.target.value)}
-                  className="w-full rounded-[4px] border border-[#aaaaaa] bg-[#f7f7f7] px-3 py-2 font-mono text-xs text-[#1e2124] placeholder:text-[#aaaaaa] focus:bg-white dark:border-white/25 dark:bg-[#181a1e] dark:text-white dark:placeholder:text-[#767676] dark:focus:bg-[#1e2124]"
+                  className="w-full rounded-[4px] border border-[#c5b694] bg-[#f3eee2] px-3 py-2 font-mono text-xs text-[#16242d] placeholder:text-[#aaaaaa] focus:bg-white dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:placeholder:text-[#596870] dark:focus:bg-[#101a21]"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block font-medium text-[#767676] dark:text-[#aaaaaa]">
+                <label className="mb-1 block font-medium text-[#596870] dark:text-[#8fa3ad]">
                   Folder Google Drive{' '}
                   <span className="font-normal opacity-75">(memindahkan berkas di Drive)</span>
                 </label>
@@ -2148,7 +2868,7 @@ export function RiwayatPage() {
                     if (editFolderError) setEditFolderError(null);
                   }}
                   placeholder={editingItem.folderName || 'Contoh: Poli Paru, Batch 1'}
-                  className="w-full rounded-[4px] border border-[#aaaaaa] bg-[#f7f7f7] px-3 py-2 text-xs text-[#1e2124] placeholder:text-[#aaaaaa] focus:bg-white dark:border-white/25 dark:bg-[#181a1e] dark:text-white dark:placeholder:text-[#767676] dark:focus:bg-[#1e2124]"
+                  className="w-full rounded-[4px] border border-[#c5b694] bg-[#f3eee2] px-3 py-2 text-xs text-[#16242d] placeholder:text-[#aaaaaa] focus:bg-white dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:placeholder:text-[#596870] dark:focus:bg-[#101a21]"
                 />
                 {availableSubfolders.length > 0 && (
                   <div className="mt-1.5 flex max-h-20 flex-wrap gap-1 overflow-y-auto">
@@ -2165,8 +2885,8 @@ export function RiwayatPage() {
                           }}
                           className={`inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[10px] font-medium transition-colors ${
                             active
-                              ? 'border-[#1e2124] bg-white text-[#1e2124] dark:border-white dark:bg-[#25292e] dark:text-white'
-                              : 'border-[#d4d4d4] bg-[#f7f7f7] text-[#767676] hover:border-[#aaaaaa] hover:text-[#1e2124] dark:border-white/15 dark:bg-[#181a1e] dark:text-[#aaaaaa] dark:hover:border-white/40 dark:hover:text-white'
+                              ? 'border-[#162731] bg-[#fbf9f4] text-[#16242d] dark:border-[#e9dfc8] dark:bg-[#15232d] dark:text-[#edf3f5]'
+                              : 'border-[#dfd6c3] bg-[#f3eee2] text-[#596870] hover:border-[#c5b694] hover:text-[#16242d] dark:border-[#c8a86b]/20 dark:bg-[#0c141a] dark:text-[#8fa3ad] dark:hover:border-white/40 dark:hover:text-white'
                           }`}
                         >
                           <Folder className="h-2.5 w-2.5" strokeWidth={1.75} />
@@ -2182,13 +2902,13 @@ export function RiwayatPage() {
               </div>
 
               <div>
-                <label className="mb-1 block font-medium text-[#767676] dark:text-[#aaaaaa]">
+                <label className="mb-1 block font-medium text-[#596870] dark:text-[#8fa3ad]">
                   Label Ground Truth (Opsional)
                 </label>
                 <select
                   value={editGroundTruth}
                   onChange={(e) => setEditGroundTruth(e.target.value as '' | CXRClass)}
-                  className="w-full rounded-[4px] border border-[#aaaaaa] bg-[#f7f7f7] px-3 py-2 text-xs text-[#1e2124] focus:bg-white dark:border-white/25 dark:bg-[#181a1e] dark:text-white dark:focus:bg-[#1e2124]"
+                  className="w-full rounded-[4px] border border-[#c5b694] bg-[#f3eee2] px-3 py-2 text-xs text-[#16242d] focus:bg-white dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:focus:bg-[#101a21]"
                 >
                   <option value="">Belum Ditentukan</option>
                   {CLASS_ORDER.map((cls) => (
@@ -2200,7 +2920,7 @@ export function RiwayatPage() {
               </div>
 
               <div>
-                <label className="mb-1 block font-medium text-[#767676] dark:text-[#aaaaaa]">
+                <label className="mb-1 block font-medium text-[#596870] dark:text-[#8fa3ad]">
                   Catatan Klinis
                 </label>
                 <textarea
@@ -2208,11 +2928,11 @@ export function RiwayatPage() {
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
                   placeholder="Tambahkan catatan observasi atau hasil konfirmasi klinis..."
-                  className="w-full resize-none rounded-[4px] border border-[#aaaaaa] bg-[#f7f7f7] px-3 py-2 text-xs text-[#1e2124] placeholder:text-[#aaaaaa] focus:bg-white dark:border-white/25 dark:bg-[#181a1e] dark:text-white dark:placeholder:text-[#767676] dark:focus:bg-[#1e2124]"
+                  className="w-full resize-none rounded-[4px] border border-[#c5b694] bg-[#f3eee2] px-3 py-2 text-xs text-[#16242d] placeholder:text-[#aaaaaa] focus:bg-white dark:border-[#c8a86b]/40 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:placeholder:text-[#596870] dark:focus:bg-[#101a21]"
                 />
               </div>
 
-              <label className="flex cursor-pointer items-center gap-2 pt-1 text-xs text-[#1e2124] dark:text-white">
+              <label className="flex cursor-pointer items-center gap-2 pt-1 text-xs text-[#16242d] dark:text-[#edf3f5]">
                 <input
                   type="checkbox"
                   checked={editBookmarked}
@@ -2223,12 +2943,12 @@ export function RiwayatPage() {
               </label>
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-[#d4d4d4] bg-[#f7f7f7] px-5 py-3 dark:border-white/15 dark:bg-[#181a1e]">
+            <div className="flex justify-end gap-2 border-t border-[#dfd6c3] bg-[#f3eee2] px-5 py-3 dark:border-[#c8a86b]/20 dark:bg-[#0c141a]">
               <button
                 type="button"
                 disabled={isSavingEdit}
                 onClick={() => setEditingItem(null)}
-                className="min-h-[36px] rounded-[4px] border border-[#aaaaaa] bg-white px-3.5 text-xs font-medium text-[#1e2124] transition-colors hover:bg-[#f7f7f7] dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:bg-white/10"
+                className="min-h-[36px] rounded-[4px] border border-[#c5b694] bg-[#fbf9f4] px-3.5 text-xs font-medium text-[#16242d] transition-colors hover:bg-[#f3eee2] dark:border-[#c8a86b]/40 dark:bg-transparent dark:text-[#edf3f5] dark:hover:bg-white/10"
               >
                 Batal
               </button>
@@ -2236,7 +2956,7 @@ export function RiwayatPage() {
                 type="button"
                 disabled={isSavingEdit}
                 onClick={() => void handleSaveEdit()}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] bg-[#1e2124] px-4 text-xs font-semibold text-white hover:bg-[#1e1f2b] active:bg-[#2c6415] disabled:opacity-60 dark:bg-white dark:text-[#1e2124] dark:hover:bg-[#f7f7f7]"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] bg-[#162731] px-4 text-xs font-semibold text-white hover:bg-[#1f3745] active:bg-[#2c6415] disabled:opacity-60 dark:bg-[#e9dfc8] dark:text-[#101d25] dark:hover:bg-white"
               >
                 {isSavingEdit && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 <span>Simpan Perubahan</span>
@@ -2270,32 +2990,32 @@ export function RiwayatPage() {
       {/* ==================== MODAL KONFIRMASI HAPUS ==================== */}
       {pendingDeleteIds && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d0f11]/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#080f14]/75 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Konfirmasi Hapus Histori"
           onClick={() => !isDeleting && setPendingDeleteIds(null)}
         >
           <div
-            className="w-full max-w-sm overflow-hidden rounded-[2px] border border-[#aaaaaa] bg-white shadow-[0_8px_24px_rgba(0,0,0,0.18)] dark:border-white/25 dark:bg-[#1e2124]"
+            className="w-full max-w-sm overflow-hidden rounded-[2px] border border-[#c5b694] bg-[#fbf9f4] shadow-[0_8px_24px_rgba(0,0,0,0.18)] dark:border-[#c8a86b]/40 dark:bg-[#101a21]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-5">
-              <h3 className="text-sm font-semibold text-[#1e2124] dark:text-white">
+              <h3 className="text-sm font-semibold text-[#16242d] dark:text-[#edf3f5]">
                 Hapus {pendingDeleteIds.length} Entri Histori?
               </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#767676] dark:text-[#aaaaaa]">
+              <p className="mt-1.5 text-xs leading-relaxed text-[#596870] dark:text-[#8fa3ad]">
                 Tindakan ini akan menghapus entri terpilih dari{' '}
                 <span className="font-mono">history.json</span> sekaligus menghapus file citra CXR
                 terkait di folder Google Drive pribadi Anda.
               </p>
             </div>
-            <div className="flex justify-end gap-2 border-t border-[#d4d4d4] bg-[#f7f7f7] px-5 py-3 dark:border-white/15 dark:bg-[#181a1e]">
+            <div className="flex justify-end gap-2 border-t border-[#dfd6c3] bg-[#f3eee2] px-5 py-3 dark:border-[#c8a86b]/20 dark:bg-[#0c141a]">
               <button
                 type="button"
                 disabled={isDeleting}
                 onClick={() => setPendingDeleteIds(null)}
-                className="min-h-[36px] rounded-[4px] border border-[#aaaaaa] bg-white px-3.5 text-xs font-medium text-[#1e2124] transition-colors hover:bg-[#f7f7f7] dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:bg-white/10"
+                className="min-h-[36px] rounded-[4px] border border-[#c5b694] bg-[#fbf9f4] px-3.5 text-xs font-medium text-[#16242d] transition-colors hover:bg-[#f3eee2] dark:border-[#c8a86b]/40 dark:bg-transparent dark:text-[#edf3f5] dark:hover:bg-white/10"
               >
                 Batal
               </button>

@@ -44,7 +44,7 @@ export function Layout() {
     healthState === 'online' && health !== null && health.status !== 'ok';
 
   return (
-    <div className="min-h-screen bg-white text-[#1e2124] dark:bg-[#1e2124] dark:text-white">
+    <div className="cxr-app-canvas min-h-screen text-[#16242d] print:bg-white print:text-[#1e2124] dark:text-[#edf3f5]">
       <Navbar onOpenSpecModal={() => setSpecModalOpen(true)} />
 
       <main className="mx-auto max-w-[1360px] space-y-4 px-4 py-4 print:max-w-none print:space-y-0 print:p-0 sm:px-6 sm:py-5">
@@ -56,7 +56,7 @@ export function Layout() {
         {tokenExpired && (
           <div
             role="alert"
-            className="print:hidden flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#9a6700]/50 bg-[#f7f7f7] px-3.5 py-2.5 text-xs text-[#1e2124] dark:border-[#d99b26]/50 dark:bg-[#25292e] dark:text-white"
+            className="print:hidden flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#9a6700]/50 bg-[#f3eee2] px-3.5 py-2.5 text-xs text-[#16242d] dark:border-[#e3b341]/45 dark:bg-[#1a1f24] dark:text-[#edf3f5]"
           >
             <div className="flex items-center gap-2">
               <KeyRound className="h-4 w-4 shrink-0 text-[#9a6700] dark:text-[#e8ad38]" strokeWidth={1.75} />
@@ -69,7 +69,7 @@ export function Layout() {
               type="button"
               disabled={isAuthLoading}
               onClick={() => void refreshSession()}
-              className="inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[4px] bg-[#1e2124] px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#1e1f2b] active:bg-[#2c6415] disabled:opacity-60 dark:bg-white dark:text-[#1e2124] dark:hover:bg-[#f7f7f7]"
+              className="inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[4px] bg-[#162731] px-3 py-1 text-[11px] font-semibold text-[#f6f1e5] transition-colors hover:bg-[#1f3745] active:bg-[#2c6415] disabled:opacity-60 dark:bg-[#e9dfc8] dark:text-[#101d25] dark:hover:bg-white"
             >
               <RefreshCw
                 className={`h-3 w-3 ${isAuthLoading ? 'animate-spin' : ''}`}
@@ -86,8 +86,8 @@ export function Layout() {
             role="alert"
             className={`print:hidden flex flex-wrap items-center justify-between gap-2 rounded-[2px] border px-3.5 py-2.5 text-xs ${
               healthState === 'offline'
-                ? 'border-[#ff4136]/60 bg-[#f7f7f7] text-[#1e2124] dark:border-[#ff4136]/60 dark:bg-[#25292e] dark:text-white'
-                : 'border-[#9a6700]/50 bg-[#f7f7f7] text-[#1e2124] dark:border-[#d99b26]/50 dark:bg-[#25292e] dark:text-white'
+                ? 'border-[#ff4136]/60 bg-[#f3eee2] text-[#16242d] dark:border-[#ff5c52]/60 dark:bg-[#1e161b] dark:text-[#edf3f5]'
+                : 'border-[#9a6700]/50 bg-[#f3eee2] text-[#16242d] dark:border-[#e3b341]/50 dark:bg-[#1c1d18] dark:text-[#edf3f5]'
             }`}
           >
             <div className="flex items-center gap-2">
@@ -108,7 +108,7 @@ export function Layout() {
             <button
               type="button"
               onClick={() => void checkBackendHealth()}
-              className="inline-flex min-h-[32px] items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#aaaaaa] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1e2124] transition-colors hover:bg-[#f7f7f7] dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:bg-white/10"
+              className="inline-flex min-h-[32px] items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#c5b694] bg-[#fbf9f4] px-2.5 py-1 text-[11px] font-medium text-[#16242d] transition-colors hover:bg-[#f3eee2] dark:border-[#c8a86b]/40 dark:bg-transparent dark:text-[#e9dfc8] dark:hover:bg-[#162530]"
             >
               <RefreshCw className="h-3 w-3" strokeWidth={1.75} />
               <span>Periksa Ulang</span>

@@ -24,6 +24,7 @@ import {
   SessionHistoryModal,
   type SessionBulkDriveProgress,
 } from '../components/SessionHistoryModal';
+import type { DealtTarotCard } from '../components/TarotCardDeck';
 import { useAuth } from '../context/AuthContext';
 import {
   downloadOriginalFileFromDrive,
@@ -45,6 +46,7 @@ import {
   getSessionHistory,
   isSessionManagedUrl,
   removeSessionHistoryItem,
+  removeSessionWorkspace,
   updateSessionHistoryItem,
 } from '../lib/sessionHistoryStore';
 import {
@@ -135,6 +137,12 @@ export function AnalisisPage() {
   const [selectedModel, setSelectedModel] = useState<ModelKey>('mobilenetv2');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDeckShuffling, setIsDeckShuffling] = useState(false);
+  const [showCardSpread, setShowCardSpread] = useState(false);
+  const [spreadInitialAllFlipped, setSpreadInitialAllFlipped] = useState(false);
+  const [cardSpreadKey, setCardSpreadKey] = useState<string>('');
+  const [latestRunEntries, setLatestRunEntries] = useState<SessionHistoryItem[]>([]);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(null);
   const [isReconstructingGradCAM, setIsReconstructingGradCAM] = useState(false);
   const [predictionError, setPredictionError] = useState<PredictionErrorState | null>(null);
   const [predictionData, setPredictionData] = useState<PredictResponse | null>(null);
@@ -240,6 +248,8 @@ export function AnalisisPage() {
       groundTruth?: CXRClass | null;
       savedFolderName?: string | null;
       savedFolderId?: string | null;
+      workspaceId?: string;
+      workspaceTitle?: string;
     }): SessionHistoryItem => {
       const {
         response,
@@ -254,14 +264,19 @@ export function AnalisisPage() {
         groundTruth = null,
         savedFolderName = null,
         savedFolderId = null,
+        workspaceId,
+        workspaceTitle,
       } = params;
 
       const newEntryId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const normalizedCaseCode = entryCaseCode.trim() || generateDefaultCaseCode();
       const entry: SessionHistoryItem = {
         id: newEntryId,
+        workspaceId: workspaceId || `ws-${newEntryId}`,
+        workspaceTitle: workspaceTitle || normalizedCaseCode,
         createdAt: formatTimeShort(new Date()),
         filename: response.filename || fallbackName,
-        caseCode: entryCaseCode.trim() || generateDefaultCaseCode(),
+        caseCode: normalizedCaseCode,
         notes: entryNotes,
         mode: response.mode,
         modelKey: response.mode === 'single' ? (response.result?.model_key ?? selectedModel) : null,
@@ -458,6 +473,11 @@ export function AnalisisPage() {
       setActiveQueueItemId(null);
       setBatchProgress(null);
       setBatchNotice(null);
+      setIsDeckShuffling(false);
+      setShowCardSpread(false);
+      setSpreadInitialAllFlipped(false);
+      setLatestRunEntries([]);
+      setActiveWorkspaceId(null);
 
       setLastInspectRequest(navState);
       setMode(targetMode);
@@ -922,6 +942,11 @@ export function AnalisisPage() {
     setDriveSaveAuthExpired(false);
     setIsLoadingRemoteImage(false);
     setIsReconstructingGradCAM(false);
+    setIsDeckShuffling(false);
+    setShowCardSpread(false);
+    setSpreadInitialAllFlipped(false);
+    setLatestRunEntries([]);
+    setActiveWorkspaceId(null);
     setCaseCode(generateDefaultCaseCode());
     setNotes('');
   };
@@ -941,7 +966,13 @@ export function AnalisisPage() {
       if (!selectedFile && !activeRemoteDriveId) return;
 
       const runId = ++activeRunIdRef.current;
+      const singleWorkspaceId = `ws-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const singleWorkspaceTitle = caseCode.trim() || selectedFile?.name || generateDefaultCaseCode();
       setIsSubmitting(true);
+      setIsDeckShuffling(true);
+      setShowCardSpread(false);
+      setSpreadInitialAllFlipped(false);
+      setLatestRunEntries([]);
       setIsReconstructingGradCAM(true);
       setPredictionError(null);
       setBatchNotice(null);
@@ -969,8 +1000,15 @@ export function AnalisisPage() {
           remoteDriveId: activeRemoteDriveId,
           sourceDriveFileId: activeRemoteDriveId ?? lastInspectRequest?.sourceDriveFileId ?? null,
           groundTruth: activeGroundTruth,
+          workspaceId: singleWorkspaceId,
+          workspaceTitle: singleWorkspaceTitle,
         });
         setActiveHistoryId(entry.id);
+        setActiveWorkspaceId(singleWorkspaceId);
+        setLatestRunEntries([entry]);
+        setSpreadInitialAllFlipped(false);
+        setCardSpreadKey(String(Date.now()));
+        setShowCardSpread(true);
       } catch (err) {
         if (activeRunIdRef.current !== runId) return;
         setPredictionData(null);
@@ -991,6 +1029,7 @@ export function AnalisisPage() {
       } finally {
         if (activeRunIdRef.current === runId) {
           setIsSubmitting(false);
+          setIsDeckShuffling(false);
           setIsReconstructingGradCAM(false);
         }
       }
@@ -1008,8 +1047,14 @@ export function AnalisisPage() {
     const padDigits = itemsToRun.length >= 100 ? 3 : 2;
 
     const runId = ++activeRunIdRef.current;
+    const runWorkspaceId = `ws-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const runWorkspaceTitle = baseCode;
     batchStopRequestedRef.current = false;
     setIsSubmitting(true);
+    setIsDeckShuffling(true);
+    setShowCardSpread(false);
+    setSpreadInitialAllFlipped(false);
+    setLatestRunEntries([]);
     setIsReconstructingGradCAM(true);
     setPredictionError(null);
     setBatchNotice(null);
@@ -1027,6 +1072,7 @@ export function AnalisisPage() {
     let errorCount = 0;
     let lastErrorObj: PredictionErrorState | null = null;
     let stoppedEarly = false;
+    const completedRunEntries: SessionHistoryItem[] = [];
 
     for (let i = 0; i < itemsToRun.length; i++) {
       if (activeRunIdRef.current !== runId) return;
@@ -1070,9 +1116,12 @@ export function AnalisisPage() {
           originalFile: queueItem.file,
           entryPreviewUrl: queueItem.previewUrl,
           initialDriveStatus: 'unsaved',
+          workspaceId: runWorkspaceId,
+          workspaceTitle: runWorkspaceTitle,
         });
 
         successCount += 1;
+        completedRunEntries.push(entry);
         setPredictionData(response);
         setPredictionError(null);
         setActiveHistoryId(entry.id);
@@ -1122,7 +1171,16 @@ export function AnalisisPage() {
 
     setBatchProgress(null);
     setIsSubmitting(false);
+    setIsDeckShuffling(false);
     setIsReconstructingGradCAM(false);
+
+    if (completedRunEntries.length > 0) {
+      setActiveWorkspaceId(runWorkspaceId);
+      setLatestRunEntries(completedRunEntries);
+      setSpreadInitialAllFlipped(false);
+      setCardSpreadKey(String(Date.now()));
+      setShowCardSpread(true);
+    }
 
     if (isBatch) {
       if (successCount === 0 && lastErrorObj) {
@@ -1198,6 +1256,16 @@ export function AnalisisPage() {
     if (!item.originalFile && !item.remoteDriveId) return;
     setSessionDriveNotice(null);
     void loadFoldersAndOpenModal({ kind: 'session-one', item }, undefined, 'session-modal');
+  };
+
+  const handleOpenSaveWorkspaceFromSession = (workspaceUnsavedItems: SessionHistoryItem[]) => {
+    if (workspaceUnsavedItems.length === 0) return;
+    setSessionDriveNotice(null);
+    void loadFoldersAndOpenModal(
+      { kind: 'session-all', items: workspaceUnsavedItems },
+      undefined,
+      'session-modal'
+    );
   };
 
   const handleOpenSaveAllFromSession = () => {
@@ -1491,8 +1559,18 @@ export function AnalisisPage() {
     setPredictionError(null);
     setRemoteImageError(null);
     setBatchNotice(null);
+    setIsDeckShuffling(false);
+    setShowCardSpread(false);
     setPredictionData(item.response);
     setActiveHistoryId(item.id);
+    const wsId = item.workspaceId || item.id;
+    setActiveWorkspaceId(wsId);
+    const wsEntries = [...sessionHistory]
+      .filter((s) => (s.workspaceId || s.id) === wsId)
+      .reverse();
+    if (wsEntries.length > 0) {
+      setLatestRunEntries(wsEntries);
+    }
     setCaseCode(item.caseCode || generateDefaultCaseCode());
     setNotes(item.notes || '');
     setMode(item.mode);
@@ -1520,11 +1598,122 @@ export function AnalisisPage() {
     setActiveQueueItemId(matchedQueue ? matchedQueue.id : null);
   };
 
+  /**
+   * Reopen an entire Workspace from "Riwayat Sesi Ini" at once:
+   * - Restores ALL photos of that workspace into uploadQueue (left stacked deck + Antrian Unggahan)
+   * - Restores ALL entries into the Tarot Card Spread (already revealed so all photos are immediately visible)
+   * - Keeps Drive Save & A4 PDF export 100% functional on every single photo
+   */
+  const handleSelectWorkspace = (workspaceItems: SessionHistoryItem[]) => {
+    if (workspaceItems.length === 0) return;
+
+    const first = workspaceItems[0];
+    const wsId = first.workspaceId || first.id;
+
+    // Release any old non-session-managed queue preview URLs before replacing the queue
+    for (const old of uploadQueueRef.current) {
+      if (
+        old.previewUrl.startsWith('blob:') &&
+        !isManagedCacheUrl(old.previewUrl) &&
+        !isSessionManagedUrl(old.previewUrl)
+      ) {
+        URL.revokeObjectURL(old.previewUrl);
+      }
+    }
+
+    const restoredQueue: UploadQueueItem[] = workspaceItems
+      .filter((entry): entry is SessionHistoryItem & { originalFile: File } =>
+        Boolean(entry.originalFile)
+      )
+      .map((entry) => {
+        const preview =
+          entry.previewUrl ||
+          (entry.response.original_image_base64
+            ? entry.response.original_image_base64.startsWith('data:')
+              ? entry.response.original_image_base64
+              : `data:image/png;base64,${entry.response.original_image_base64}`
+            : '');
+        return {
+          id: `restored-${entry.id}`,
+          file: entry.originalFile,
+          previewUrl: preview,
+          status: 'done',
+          caseCode: entry.caseCode,
+          sessionEntryId: entry.id,
+        };
+      });
+
+    setUploadQueue(restoredQueue);
+    setActiveQueueItemId(restoredQueue[0]?.id ?? null);
+    setBatchProgress(null);
+    setBatchNotice(null);
+    setPredictionError(null);
+    setRemoteImageError(null);
+    setIsDeckShuffling(false);
+
+    setPredictionData(first.response);
+    setActiveHistoryId(first.id);
+    setActiveWorkspaceId(wsId);
+    setCaseCode(first.caseCode || generateDefaultCaseCode());
+    setNotes(first.notes || '');
+    setMode(first.mode);
+    if (first.modelKey) {
+      setSelectedModel(first.modelKey);
+    }
+    setActiveGroundTruth(first.groundTruth ?? null);
+    setActiveRemoteDriveId(first.remoteDriveId ?? null);
+    setDriveSaveStatus(first.driveSaveStatus ?? 'unsaved');
+    setDriveSaveError(null);
+    setDriveSaveAuthExpired(false);
+
+    const firstPreview =
+      first.previewUrl ||
+      (first.response.original_image_base64
+        ? first.response.original_image_base64.startsWith('data:')
+          ? first.response.original_image_base64
+          : `data:image/png;base64,${first.response.original_image_base64}`
+        : null);
+
+    setSelectedFile(first.originalFile ?? null);
+    setPreviewUrl(firstPreview);
+    setImageDimensions(first.response.original_dimensions ?? null);
+    setLatestRunEntries(workspaceItems);
+
+    if (workspaceItems.length > 1) {
+      setSpreadInitialAllFlipped(true);
+      setCardSpreadKey(`ws-open-${wsId}-${Date.now()}`);
+      setShowCardSpread(true);
+    } else {
+      setSpreadInitialAllFlipped(false);
+      setShowCardSpread(false);
+    }
+  };
+
+  const handleInspectFromCard = (card: DealtTarotCard) => {
+    if (card.sessionEntry) {
+      handleSelectHistoryItem(card.sessionEntry);
+      return;
+    }
+    setShowCardSpread(false);
+  };
+
   const handleDeleteOneHistory = (id: string) => {
     const next = removeSessionHistoryItem(id);
     setSessionHistory([...next]);
+    setLatestRunEntries((prev) => prev.filter((e) => e.id !== id));
     if (activeHistoryId === id) {
       setActiveHistoryId(null);
+    }
+  };
+
+  const handleDeleteWorkspace = (workspaceId: string) => {
+    const next = removeSessionWorkspace(workspaceId);
+    setSessionHistory([...next]);
+    setLatestRunEntries((prev) => prev.filter((e) => (e.workspaceId || e.id) !== workspaceId));
+    if (activeWorkspaceId === workspaceId) {
+      setActiveWorkspaceId(null);
+      setActiveHistoryId(null);
+      setShowCardSpread(false);
     }
   };
 
@@ -1532,7 +1721,17 @@ export function AnalisisPage() {
     const next = clearSessionHistoryStore();
     setSessionHistory([...next]);
     setActiveHistoryId(null);
+    setActiveWorkspaceId(null);
+    setLatestRunEntries([]);
   };
+
+  const sessionWorkspaceCount = new Set(
+    sessionHistory.map((item) => item.workspaceId || item.id)
+  ).size;
+
+  const syncedDealtEntries = latestRunEntries
+    .map((entry) => sessionHistory.find((s) => s.id === entry.id) ?? entry)
+    .filter((entry) => sessionHistory.some((s) => s.id === entry.id));
 
   // Build quick < > image navigation for Audit Visual Grad-CAM Interaktif:
   // Prefer completed uploadQueue items in natural 01..N order when active result belongs to the queue;
@@ -1605,7 +1804,7 @@ export function AnalisisPage() {
           backendOffline={healthState === 'offline'}
           isSubmitting={isSubmitting}
           isLoadingRemoteImage={isLoadingRemoteImage}
-          sessionHistoryCount={sessionHistory.length}
+          sessionHistoryCount={sessionWorkspaceCount}
           onFilesSelect={handleFilesSelect}
           onSelectQueueItem={handleSelectQueueItem}
           onRemoveQueueItem={handleRemoveQueueItem}
@@ -1625,24 +1824,24 @@ export function AnalisisPage() {
           {batchNotice && (
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#2b5945]/50 bg-[#f7f7f7] px-4 py-2.5 text-xs text-[#1e2124] dark:border-[#4c9674]/55 dark:bg-[#25292e] dark:text-white"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#2b5945]/50 bg-[#f3eee2] px-4 py-2.5 text-xs text-[#16242d] dark:border-[#5bf4e6]/55/55 dark:bg-[#15232d] dark:text-[#edf3f5]"
             >
               <div className="flex items-center gap-2">
-                <span className="h-2 w-2 shrink-0 rounded-full bg-[#2b5945] dark:bg-[#5eb88e]" />
+                <span className="h-2 w-2 shrink-0 rounded-full bg-[#2b5945] dark:bg-[#5bf4e6]" />
                 <span>{batchNotice}</span>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setHistoryModalOpen(true)}
-                  className="rounded-[4px] border border-[#aaaaaa] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1e2124] transition-colors hover:bg-[#f7f7f7] dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:bg-white/10"
+                  className="rounded-[4px] border border-[#c5b694] bg-[#fbf9f4] px-2.5 py-1 text-[11px] font-medium text-[#16242d] transition-colors hover:bg-[#f3eee2] dark:border-[#c8a86b]/40 dark:bg-transparent dark:text-[#edf3f5] dark:hover:bg-white/10"
                 >
-                  Lihat Riwayat Sesi ({sessionHistory.length})
+                  Lihat Riwayat Sesi ({sessionWorkspaceCount})
                 </button>
                 <button
                   type="button"
                   onClick={() => setBatchNotice(null)}
-                  className="rounded-[4px] px-2 py-1 text-[11px] text-[#767676] transition-colors hover:bg-white hover:text-[#1e2124] dark:text-[#aaaaaa] dark:hover:bg-white/10 dark:hover:text-white"
+                  className="rounded-[4px] px-2 py-1 text-[11px] text-[#596870] transition-colors hover:bg-white hover:text-[#16242d] dark:text-[#8fa3ad] dark:hover:bg-white/10 dark:hover:text-white"
                 >
                   Tutup
                 </button>
@@ -1655,6 +1854,14 @@ export function AnalisisPage() {
             caseCode={caseCode}
             previewUrl={previewUrl}
             isSubmitting={isSubmitting}
+            isDeckShuffling={isDeckShuffling}
+            batchProgress={batchProgress}
+            deckCount={Math.max(1, uploadQueue.length)}
+            dealtEntries={syncedDealtEntries}
+            showCardSpread={showCardSpread}
+            cardSpreadKey={cardSpreadKey}
+            cardSpreadInitialAllFlipped={spreadInitialAllFlipped}
+            canReopenCardSpread={syncedDealtEntries.length > 0 || Boolean(predictionData)}
             isReconstructingGradCAM={isReconstructingGradCAM}
             canSaveToDrive={Boolean(
               (selectedFile || activeRemoteDriveId) && predictionData && !isSubmitting
@@ -1672,26 +1879,37 @@ export function AnalisisPage() {
             }
             onRenewAndSaveToDrive={() => void handleRenewAndSaveToDrive()}
             onRetryInspect={lastInspectRequest ? handleRetryInspect : undefined}
+            onInspectFromCard={handleInspectFromCard}
+            onExitCardSpread={() => setShowCardSpread(false)}
+            onOpenCardSpread={() => {
+              setSpreadInitialAllFlipped(true);
+              setCardSpreadKey(`reopen-${Date.now()}`);
+              setShowCardSpread(true);
+            }}
             imageNavigation={imageNavigation}
           />
         </div>
       </div>
 
-      {/* Session History Popup Modal */}
+      {/* Session History Popup Modal (Grouped per Workspace) */}
       <SessionHistoryModal
         open={historyModalOpen}
         items={sessionHistory}
         activeHistoryId={activeHistoryId}
+        activeWorkspaceId={activeWorkspaceId}
         savingItemId={savingSessionItemId}
         bulkDriveProgress={bulkDriveProgress}
         driveNotice={sessionDriveNotice}
         suppressEscape={saveModalOpen}
         onSelect={handleSelectHistoryItem}
+        onSelectWorkspace={handleSelectWorkspace}
         onSaveOneToDrive={handleOpenSaveOneFromSession}
+        onSaveWorkspaceToDrive={handleOpenSaveWorkspaceFromSession}
         onSaveAllToDrive={handleOpenSaveAllFromSession}
         onRenewGoogleSession={() => void handleRenewFromSessionModal()}
         onDismissDriveNotice={() => setSessionDriveNotice(null)}
         onDeleteOne={handleDeleteOneHistory}
+        onDeleteWorkspace={handleDeleteWorkspace}
         onClearAll={handleClearHistory}
         onClose={() => {
           setHistoryModalOpen(false);
