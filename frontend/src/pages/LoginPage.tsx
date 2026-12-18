@@ -55,7 +55,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-between bg-white text-[#1e2124] dark:bg-[#1e2124] dark:text-white">
+    <div className="flex min-h-screen flex-col bg-white text-[#1e2124] dark:bg-[#1e2124] dark:text-white">
       {/* Top 64px Editorial Bar */}
       <header className="border-b border-[#d4d4d4] bg-white dark:border-white/15 dark:bg-[#1e2124]">
         <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-4 sm:px-6">
@@ -83,8 +83,8 @@ export function LoginPage() {
       </header>
 
       {/* Main 2-Column Editorial Container */}
-      <main className="mx-auto my-8 w-full max-w-[1200px] px-4 sm:px-6">
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-start">
+      <main className="mx-auto flex w-full max-w-[1200px] flex-1 items-center px-4 py-8 sm:px-6">
+        <div className="grid w-full grid-cols-1 gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-start">
           {/* Left Column: Atmospheric Manifesto + Decimal-Indexed CNN Spec List + Drive Privacy */}
           <section className="space-y-6">
             <div>
@@ -175,110 +175,103 @@ export function LoginPage() {
             </div>
           </section>
 
-          {/* Right Column: Editorial Google Sign-In Panel */}
-          <section className="rounded-[2px] border border-[#d4d4d4] bg-[#f7f7f7] p-6 dark:border-white/15 dark:bg-[#181a1e] sm:p-8">
-            <div className="space-y-5">
-              <div className="flex items-center justify-between border-b border-[#d4d4d4] pb-4 dark:border-white/15">
-                <div className="inline-flex h-10 w-10 items-center justify-center rounded-[4px] border border-[#aaaaaa] bg-white text-[#1e2124] dark:border-white/25 dark:bg-[#25292e] dark:text-white">
-                  <Lock className="h-4 w-4" strokeWidth={1.75} />
+          {/* Right Column: Editorial Google Sign-In Panel + Single-Column Disclaimer & Privacy */}
+          <div className="space-y-3">
+            <section className="rounded-[2px] border border-[#d4d4d4] bg-[#f7f7f7] p-6 dark:border-white/15 dark:bg-[#181a1e] sm:p-7">
+              <div className="space-y-5">
+                <div className="flex items-center justify-between border-b border-[#d4d4d4] pb-4 dark:border-white/15">
+                  <div className="inline-flex h-10 w-10 items-center justify-center rounded-[4px] border border-[#aaaaaa] bg-white text-[#1e2124] dark:border-white/25 dark:bg-[#25292e] dark:text-white">
+                    <Lock className="h-4 w-4" strokeWidth={1.75} />
+                  </div>
+                  <span className="caption-mono text-[10px] uppercase text-[#767676] dark:text-[#aaaaaa]">
+                    AUTENTIKASI · OAUTH 2.0
+                  </span>
                 </div>
-                <span className="caption-mono text-[10px] uppercase text-[#767676] dark:text-[#aaaaaa]">
-                  AUTENTIKASI · OAUTH 2.0
-                </span>
-              </div>
 
-              <div>
-                <h2 className="text-xl font-normal tracking-[-0.02em] text-[#1e2124] dark:text-white">
-                  Masuk ke Workstation
-                </h2>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#767676] dark:text-[#aaaaaa]">
-                  Gunakan akun Google untuk mengakses ruang kerja analisis CXR, arsip histori
-                  pribadi, serta katalog 661 citra dataset uji bawaan.
+                <div>
+                  <h2 className="text-xl font-normal tracking-[-0.02em] text-[#1e2124] dark:text-white">
+                    Masuk ke Workstation
+                  </h2>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#767676] dark:text-[#aaaaaa]">
+                    Gunakan akun Google untuk mengakses ruang kerja analisis CXR, arsip histori
+                    pribadi, serta katalog 661 citra dataset uji bawaan.
+                  </p>
+                </div>
+
+                {authError && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-[2px] border border-[#ff4136] bg-white px-3 py-2.5 text-xs text-[#ff4136] dark:bg-[#1e2124] dark:text-[#ff5c52]"
+                  >
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+                    <span>{authError}</span>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => void handleLoginClick()}
+                  disabled={isAuthLoading}
+                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-[4px] border border-[#1e2124] bg-[#1e2124] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1e1f2b] active:bg-[#2c6415] disabled:cursor-not-allowed disabled:opacity-60 dark:border-white dark:bg-white dark:text-[#1e2124] dark:hover:bg-[#f7f7f7] dark:active:bg-[#2c6415] dark:active:text-white"
+                >
+                  {isAuthLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+                      <span>Menghubungkan ke Akun Google...</span>
+                    </>
+                  ) : (
+                    <>
+                      <GoogleLogoIcon />
+                      <span>Masuk dengan Akun Google</span>
+                    </>
+                  )}
+                </button>
+
+                <div className="space-y-1.5 border-t border-[#d4d4d4] pt-4 text-[11px] leading-relaxed text-[#767676] dark:border-white/15 dark:text-[#aaaaaa]">
+                  <div className="font-semibold text-[#1e2124] dark:text-white">
+                    Izin OAuth 2.0 yang Diminta:
+                  </div>
+                  <ul className="list-inside list-disc space-y-1">
+                    <li>Profil dasar (nama, email, foto profil) untuk identitas laporan PDF A4.</li>
+                    <li>
+                      <span className="font-mono text-[#1e2124] dark:text-white">drive.file</span>{' '}
+                      untuk menyimpan &amp; membuka arsip analisis di folder pilihan Anda.
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </section>
+
+            {/* Single-Column Compact Medical Disclaimer & Privacy Policy Link */}
+            <div className="divide-y divide-[#d4d4d4] rounded-[2px] border border-[#d4d4d4] bg-[#f7f7f7] dark:divide-white/15 dark:border-white/15 dark:bg-[#181a1e]">
+              <div className="flex items-start gap-2.5 px-4 py-3.5 text-[11px] leading-relaxed text-[#767676] dark:text-[#aaaaaa]">
+                <span
+                  aria-hidden="true"
+                  className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#2b5945] dark:bg-[#5eb88e]"
+                />
+                <p>
+                  <strong className="font-semibold text-[#1e2124] dark:text-white">
+                    Disclaimer Medis:{' '}
+                  </strong>
+                  Alat bantu penapisan awal (<em>second opinion</em>) penelitian dan tidak
+                  menggantikan diagnosis dokter spesialis radiologi.
                 </p>
               </div>
 
-              {authError && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-[2px] border border-[#ff4136] bg-white px-3 py-2.5 text-xs text-[#ff4136] dark:bg-[#1e2124] dark:text-[#ff5c52]"
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
-                  <span>{authError}</span>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={() => void handleLoginClick()}
-                disabled={isAuthLoading}
-                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-[4px] border border-[#1e2124] bg-[#1e2124] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1e1f2b] active:bg-[#2c6415] disabled:cursor-not-allowed disabled:opacity-60 dark:border-white dark:bg-white dark:text-[#1e2124] dark:hover:bg-[#f7f7f7] dark:active:bg-[#2c6415] dark:active:text-white"
+              <Link
+                to="/privacy"
+                className="group flex items-center justify-between px-4 py-3 text-xs font-medium text-[#1e2124] transition-colors hover:bg-white dark:text-white dark:hover:bg-[#25292e]"
               >
-                {isAuthLoading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
-                    <span>Menghubungkan ke Akun Google...</span>
-                  </>
-                ) : (
-                  <>
-                    <GoogleLogoIcon />
-                    <span>Masuk dengan Akun Google</span>
-                  </>
-                )}
-              </button>
-
-              <div className="space-y-1.5 border-t border-[#d4d4d4] pt-4 text-[11px] leading-relaxed text-[#767676] dark:border-white/15 dark:text-[#aaaaaa]">
-                <div className="font-semibold text-[#1e2124] dark:text-white">
-                  Izin OAuth 2.0 yang Diminta:
-                </div>
-                <ul className="list-inside list-disc space-y-1">
-                  <li>Profil dasar (nama, email, foto profil) untuk identitas laporan PDF A4.</li>
-                  <li>
-                    <span className="font-mono text-[#1e2124] dark:text-white">drive.file</span>{' '}
-                    untuk menyimpan &amp; membuka arsip analisis di folder pilihan Anda.
-                  </li>
-                </ul>
-              </div>
+                <span>Kebijakan Privasi</span>
+                <ArrowRight
+                  className="h-3.5 w-3.5 text-[#767676] transition-transform group-hover:translate-x-0.5 group-hover:text-[#1e2124] dark:text-[#aaaaaa] dark:group-hover:text-white"
+                  strokeWidth={1.75}
+                />
+              </Link>
             </div>
-          </section>
+          </div>
         </div>
       </main>
-
-      {/* Rigid 50/50 Closing Band: Light Medical Disclaimer + Dark Privacy Link */}
-      <footer className="border-t border-[#d4d4d4] dark:border-white/15">
-        <div className="mx-auto grid max-w-[1200px] grid-cols-1 md:grid-cols-2">
-          <div className="flex items-start gap-2.5 bg-[#f7f7f7] px-6 py-5 text-xs leading-relaxed text-[#767676] dark:bg-[#181a1e] dark:text-[#aaaaaa]">
-            <span
-              aria-hidden="true"
-              className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#2b5945] dark:bg-[#5eb88e]"
-            />
-            <p>
-              <strong className="font-semibold text-[#1e2124] dark:text-white">
-                Disclaimer Medis:{' '}
-              </strong>
-              Purwarupa ini berfungsi sebagai alat bantu penapisan awal (<em>second opinion</em>)
-              untuk penelitian dan tidak menggantikan diagnosis klinis dokter spesialis radiologi.
-            </p>
-          </div>
-
-          <Link
-            to="/privacy"
-            className="group flex items-center justify-between bg-[#1e2124] px-6 py-5 text-white transition-colors hover:bg-[#1e1f2b] dark:bg-white dark:text-[#1e2124] dark:hover:bg-[#f7f7f7]"
-          >
-            <div>
-              <div className="caption-mono text-[10px] uppercase text-[#aaaaaa] dark:text-[#767676]">
-                TRANSPARANSI &amp; IZIN DRIVE
-              </div>
-              <div className="mt-0.5 text-lg font-normal tracking-[-0.01em]">
-                Kebijakan Privasi
-              </div>
-            </div>
-            <ArrowRight
-              className="h-5 w-5 transition-transform group-hover:translate-x-1"
-              strokeWidth={1.75}
-            />
-          </Link>
-        </div>
-      </footer>
     </div>
   );
 }
