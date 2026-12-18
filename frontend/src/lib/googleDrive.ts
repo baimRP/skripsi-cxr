@@ -515,6 +515,78 @@ async function uploadOriginalImageToDrive(
   return uploaded.id;
 }
 
+export interface UploadedPdfDriveResult {
+  fileId: string;
+  filename: string;
+  folderId: string;
+  folderName: string;
+  fileUrl: string;
+  folderUrl: string;
+}
+
+/**
+ * Upload a generated A4 clinical PDF report directly into a user-chosen folder in "Drive Saya"
+ * (reusing the exact same root folders as "Histori Saya" via `ensureUserRootFolder`).
+ */
+export async function uploadPdfReportToDrive(
+  token: string,
+  pdfBlob: Blob,
+  rawFilename: string,
+  folderName: string
+): Promise<UploadedPdfDriveResult> {
+  const targetFolder = await ensureUserRootFolder(token, folderName);
+  const cleanedBase = rawFilename
+    .trim()
+    .replace(/\.pdf$/i, '')
+    .replace(/[<>:"/\\|?*]+/g, '_')
+    .replace(/\s+/g, ' ');
+  const finalFilename = `${cleanedBase || 'Laporan-CXR'}.pdf`;
+
+  const boundary = `cxr_pdf_boundary_${Date.now()}`;
+  const metadataPart =
+    `--${boundary}\r\n` +
+    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+    `${JSON.stringify({
+      name: finalFilename,
+      parents: [targetFolder.id],
+      mimeType: 'application/pdf',
+      appProperties: {
+        cxrApp: 'true',
+        cxrType: 'pdf_report',
+      },
+    })}\r\n` +
+    `--${boundary}\r\n` +
+    `Content-Type: application/pdf\r\n\r\n`;
+
+  const closingPart = `\r\n--${boundary}--`;
+  const bodyBlob = new Blob([metadataPart, pdfBlob, closingPart], {
+    type: `multipart/related; boundary=${boundary}`,
+  });
+
+  const res = await driveFetch(
+    token,
+    `${DRIVE_UPLOAD_BASE}?uploadType=multipart&fields=id,name,size`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': `multipart/related; boundary=${boundary}`,
+      },
+      body: bodyBlob,
+    }
+  );
+  await assertDriveOk(res, `Mengunggah laporan PDF '${finalFilename}' ke Google Drive`);
+  const uploaded = (await res.json()) as { id: string; name?: string };
+
+  return {
+    fileId: uploaded.id,
+    filename: uploaded.name || finalFilename,
+    folderId: targetFolder.id,
+    folderName: targetFolder.name,
+    fileUrl: `https://drive.google.com/file/d/${encodeURIComponent(uploaded.id)}/view`,
+    folderUrl: `https://drive.google.com/drive/folders/${encodeURIComponent(targetFolder.id)}`,
+  };
+}
+
 /**
  * Read-only loader for user's saved analysis history across all user-created Drive folders.
  * Lazy: returns `[]` without creating any folder or file if the user has not saved yet.

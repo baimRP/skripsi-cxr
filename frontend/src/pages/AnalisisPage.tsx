@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { ExternalLink, FileText, Folder, KeyRound, X } from 'lucide-react';
 import {
   analyzeDriveFile,
   ApiError,
@@ -34,12 +35,14 @@ import {
   DriveNotFoundError,
   listUserSubfolders,
   saveAnalysisToDrive,
+  uploadPdfReportToDrive,
 } from '../lib/googleDrive';
 import {
   getCachedDriveImage,
   isManagedCacheUrl,
   setCachedDriveImage,
 } from '../lib/imageCache';
+import { generateClinicalReportPdfBlob } from '../lib/pdfGenerator';
 import {
   addSessionHistoryItem,
   clearSessionHistoryStore,
@@ -153,9 +156,10 @@ export function AnalisisPage() {
   const [activeRemoteDriveId, setActiveRemoteDriveId] = useState<string | null>(null);
   const [lastInspectRequest, setLastInspectRequest] = useState<InspectNavigationState | null>(null);
 
-  // Save-to-Drive Folder Modal state (shared across ResultsPanel, single session row, & bulk session save)
+  // Save-to-Drive Folder Modal state (shared across ResultsPanel, PDF report, single session row, & bulk session save)
   type SaveModalTarget =
     | { kind: 'current'; allowDuplicate: boolean }
+    | { kind: 'pdf-report' }
     | { kind: 'session-one'; item: SessionHistoryItem }
     | { kind: 'session-all'; items: SessionHistoryItem[] };
 
@@ -165,6 +169,15 @@ export function AnalisisPage() {
   const [isLoadingFolders, setIsLoadingFolders] = useState(false);
   const [lastUsedFolder, setLastUsedFolder] = useState<string>(loadLastFolderName);
   const [saveModalError, setSaveModalError] = useState<string | null>(null);
+  const [isSavingPdfToDrive, setIsSavingPdfToDrive] = useState(false);
+  const [pdfDriveNotice, setPdfDriveNotice] = useState<{
+    type: 'success' | 'error';
+    message: string;
+    fileUrl?: string;
+    folderUrl?: string;
+    folderName?: string;
+    isAuthExpired?: boolean;
+  } | null>(null);
 
   // Session History (in-memory store preserved across routes & reopening supports Drive + PDF)
   const [sessionHistory, setSessionHistory] = useState<SessionHistoryItem[]>(() =>
@@ -1252,6 +1265,19 @@ export function AnalisisPage() {
     await loadFoldersAndOpenModal({ kind: 'current', allowDuplicate }, tokenOverride, 'panel');
   };
 
+  const openSavePdfModal = async (tokenOverride?: string | null) => {
+    if (!predictionData) return;
+    setPdfDriveNotice(null);
+    await loadFoldersAndOpenModal({ kind: 'pdf-report' }, tokenOverride, 'panel');
+  };
+
+  const handleRenewAndSavePdf = async () => {
+    const newToken = await refreshSession();
+    if (newToken) {
+      await openSavePdfModal(newToken);
+    }
+  };
+
   const handleOpenSaveOneFromSession = (item: SessionHistoryItem) => {
     if (!item.originalFile && !item.remoteDriveId) return;
     setSessionDriveNotice(null);
@@ -1370,7 +1396,7 @@ export function AnalisisPage() {
     }
   };
 
-  const handleConfirmSaveFolder = async (folderName: string) => {
+  const handleConfirmSaveFolder = async (folderName: string, customFilename?: string) => {
     if (!saveModalTarget) return;
 
     // Case 1: Current active analysis from ResultsPanel
@@ -1385,6 +1411,78 @@ export function AnalisisPage() {
         undefined,
         saveModalTarget.allowDuplicate
       );
+      return;
+    }
+
+    // Case 2: Generate A4 PDF report and upload directly to user-chosen Google Drive folder
+    if (saveModalTarget.kind === 'pdf-report') {
+      if (!predictionData) return;
+      const tokenToUse = accessToken;
+      if (!tokenToUse) {
+        markTokenExpired();
+        setSaveModalOpen(false);
+        setSaveModalTarget(null);
+        setPdfDriveNotice({
+          type: 'error',
+          message:
+            'Sesi Google Drive telah kedaluwarsa. Klik Perbarui Sesi Google untuk menyimpan laporan PDF.',
+          isAuthExpired: true,
+        });
+        return;
+      }
+
+      setIsSavingPdfToDrive(true);
+      setSaveModalError(null);
+      setPdfDriveNotice(null);
+      try {
+        const pdfBlob = generateClinicalReportPdfBlob({
+          data: predictionData,
+          caseCode,
+          notes,
+          operator: user,
+        });
+        const uploaded = await uploadPdfReportToDrive(
+          tokenToUse,
+          pdfBlob,
+          customFilename || `Laporan-${caseCode || 'CXR'}`,
+          folderName
+        );
+        setLastUsedFolder(uploaded.folderName);
+        saveLastFolderName(uploaded.folderName);
+        setExistingFolders((prev) =>
+          prev.some((f) => f.toLowerCase() === uploaded.folderName.toLowerCase())
+            ? prev
+            : [...prev, uploaded.folderName].sort((a, b) => a.localeCompare(b, 'id'))
+        );
+        setSaveModalOpen(false);
+        setSaveModalTarget(null);
+        setPdfDriveNotice({
+          type: 'success',
+          message: `Laporan PDF "${uploaded.filename}" berhasil disimpan ke Drive Saya / ${uploaded.folderName}.`,
+          fileUrl: uploaded.fileUrl,
+          folderUrl: uploaded.folderUrl,
+          folderName: uploaded.folderName,
+        });
+      } catch (err) {
+        if (err instanceof DriveAuthExpiredError) {
+          markTokenExpired();
+          setSaveModalOpen(false);
+          setSaveModalTarget(null);
+          setPdfDriveNotice({
+            type: 'error',
+            message: err.message,
+            isAuthExpired: true,
+          });
+        } else {
+          setSaveModalError(
+            err instanceof Error
+              ? err.message
+              : 'Gagal mengunggah laporan PDF ke Google Drive.'
+          );
+        }
+      } finally {
+        setIsSavingPdfToDrive(false);
+      }
       return;
     }
 
@@ -1849,6 +1947,72 @@ export function AnalisisPage() {
             </div>
           )}
 
+          {pdfDriveNotice && (
+            <div
+              role={pdfDriveNotice.type === 'error' ? 'alert' : 'status'}
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-[2px] border px-4 py-2.5 text-xs ${
+                pdfDriveNotice.type === 'success'
+                  ? 'border-[#2b5945]/50 bg-[#f3eee2] text-[#16242d] dark:border-[#5bf4e6]/55 dark:bg-[#15232d] dark:text-[#edf3f5]'
+                  : 'border-[#ff4136]/60 bg-[#f3eee2] text-[#ff4136] dark:border-[#ff5c52]/60 dark:bg-[#23161a] dark:text-[#ff7870]'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <FileText
+                  className={`h-4 w-4 shrink-0 ${
+                    pdfDriveNotice.type === 'success'
+                      ? 'text-[#2b5945] dark:text-[#5bf4e6]'
+                      : 'text-[#ff4136]'
+                  }`}
+                  strokeWidth={1.75}
+                />
+                <span>{pdfDriveNotice.message}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {pdfDriveNotice.fileUrl && (
+                  <a
+                    href={pdfDriveNotice.fileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[28px] items-center gap-1 whitespace-nowrap rounded-[4px] bg-[#162731] px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#1f3745] dark:bg-[#e9dfc8] dark:text-[#101d25] dark:hover:bg-white"
+                  >
+                    <span>Buka PDF di Drive</span>
+                    <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
+                  </a>
+                )}
+                {pdfDriveNotice.folderUrl && (
+                  <a
+                    href={pdfDriveNotice.folderUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[28px] items-center gap-1 whitespace-nowrap rounded-[4px] border border-[#c5b694] bg-[#fbf9f4] px-2.5 py-1 text-[11px] font-medium text-[#16242d] transition-colors hover:bg-[#f3eee2] dark:border-[#c8a86b]/40 dark:bg-transparent dark:text-[#edf3f5] dark:hover:bg-white/10"
+                  >
+                    <Folder className="h-3 w-3" strokeWidth={1.75} />
+                    <span>{pdfDriveNotice.folderName || 'Buka Folder'}</span>
+                    <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
+                  </a>
+                )}
+                {pdfDriveNotice.isAuthExpired && (
+                  <button
+                    type="button"
+                    onClick={() => void handleRenewAndSavePdf()}
+                    className="inline-flex min-h-[28px] items-center gap-1 rounded-[4px] bg-[#162731] px-2.5 py-1 text-[11px] font-medium text-white dark:bg-[#e9dfc8] dark:text-[#101d25]"
+                  >
+                    <KeyRound className="h-3 w-3" strokeWidth={1.75} />
+                    <span>Perbarui Sesi Google</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPdfDriveNotice(null)}
+                  aria-label="Tutup notifikasi PDF"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[#596870] hover:bg-black/5 dark:text-[#8fa3ad] dark:hover:bg-white/10"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+                </button>
+              </div>
+            </div>
+          )}
+
           <ResultsPanel
             data={predictionData}
             caseCode={caseCode}
@@ -1877,6 +2041,8 @@ export function AnalisisPage() {
                 ? undefined
                 : () => void openSaveFolderModal()
             }
+            onSavePdfToDrive={predictionData ? () => void openSavePdfModal() : undefined}
+            isSavingPdfToDrive={isSavingPdfToDrive}
             onRenewAndSaveToDrive={() => void handleRenewAndSaveToDrive()}
             onRetryInspect={lastInspectRequest ? handleRetryInspect : undefined}
             onInspectFromCard={handleInspectFromCard}
@@ -1917,29 +2083,50 @@ export function AnalisisPage() {
         }}
       />
 
-      {/* Save-to-Drive Folder Picker Modal */}
+      {/* Save-to-Drive Folder (and optional PDF Filename) Picker Modal */}
       <SaveToDriveModal
         open={saveModalOpen}
         title={
-          saveModalTarget?.kind === 'session-all'
-            ? 'Simpan Semua Sesi ke Folder Google Drive'
-            : saveModalTarget?.kind === 'session-one'
-              ? 'Simpan Sesi ke Folder Google Drive'
-              : 'Simpan Analisis ke Folder Google Drive'
+          saveModalTarget?.kind === 'pdf-report'
+            ? 'Simpan Laporan PDF ke Google Drive'
+            : saveModalTarget?.kind === 'session-all'
+              ? 'Simpan Semua Sesi ke Folder Google Drive'
+              : saveModalTarget?.kind === 'session-one'
+                ? 'Simpan Sesi ke Folder Google Drive'
+                : 'Simpan Analisis ke Folder Google Drive'
         }
         subtitle={
-          saveModalTarget?.kind === 'session-all'
-            ? `${saveModalTarget.items.length} citra belum tersimpan akan diunggah berurutan ke folder ini`
-            : saveModalTarget?.kind === 'session-one'
-              ? `${saveModalTarget.item.caseCode || 'Kasus'} · ${saveModalTarget.item.filename}`
-              : `${caseCode || 'Kasus Baru'} · ${predictionData?.filename || selectedFile?.name || ''}`
+          saveModalTarget?.kind === 'pdf-report'
+            ? 'Pilih folder (sama dengan folder Histori Saya) dan beri nama berkas PDF'
+            : saveModalTarget?.kind === 'session-all'
+              ? `${saveModalTarget.items.length} citra belum tersimpan akan diunggah berurutan ke folder ini`
+              : saveModalTarget?.kind === 'session-one'
+                ? `${saveModalTarget.item.caseCode || 'Kasus'} · ${saveModalTarget.item.filename}`
+                : `${caseCode || 'Kasus Baru'} · ${predictionData?.filename || selectedFile?.name || ''}`
         }
         existingFolders={existingFolders}
         isLoadingFolders={isLoadingFolders}
-        isSubmitting={saveModalTarget?.kind === 'current' && driveSaveStatus === 'saving'}
+        isSubmitting={
+          (saveModalTarget?.kind === 'current' && driveSaveStatus === 'saving') ||
+          (saveModalTarget?.kind === 'pdf-report' && isSavingPdfToDrive)
+        }
         errorMessage={saveModalError}
-        initialFolderName={lastUsedFolder}
-        onConfirm={(folderName) => void handleConfirmSaveFolder(folderName)}
+        initialFolderName={
+          sessionHistory.find((s) => s.id === activeHistoryId)?.savedFolderName || lastUsedFolder
+        }
+        showFilenameInput={saveModalTarget?.kind === 'pdf-report'}
+        initialFilename={
+          saveModalTarget?.kind === 'pdf-report'
+            ? `Laporan-${caseCode || 'CXR'}`
+            : ''
+        }
+        filenameExtension=".pdf"
+        confirmLabel={
+          saveModalTarget?.kind === 'pdf-report'
+            ? 'Buat PDF & Simpan ke Drive'
+            : 'Buat/Pilih & Simpan ke Drive'
+        }
+        onConfirm={(folderName, filename) => void handleConfirmSaveFolder(folderName, filename)}
         onClose={() => {
           setSaveModalOpen(false);
           setSaveModalTarget(null);

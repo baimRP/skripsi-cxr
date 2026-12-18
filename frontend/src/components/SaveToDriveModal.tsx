@@ -10,11 +10,16 @@ interface SaveToDriveModalProps {
   isSubmitting: boolean;
   errorMessage?: string | null;
   initialFolderName?: string;
-  onConfirm: (folderName: string) => void;
+  showFilenameInput?: boolean;
+  initialFilename?: string;
+  filenameExtension?: string;
+  confirmLabel?: string;
+  onConfirm: (folderName: string, filename?: string) => void;
   onClose: () => void;
 }
 
 const INVALID_CHARS_RE = /[/\\]/;
+const INVALID_FILENAME_CHARS_RE = /[<>:"/\\|?*]/;
 
 export function SaveToDriveModal({
   open,
@@ -25,18 +30,24 @@ export function SaveToDriveModal({
   isSubmitting,
   errorMessage,
   initialFolderName = '',
+  showFilenameInput = false,
+  initialFilename = '',
+  filenameExtension = '.pdf',
+  confirmLabel = 'Buat/Pilih & Simpan ke Drive',
   onConfirm,
   onClose,
 }: SaveToDriveModalProps) {
   const [folderInput, setFolderInput] = useState(initialFolderName);
+  const [filenameInput, setFilenameInput] = useState(initialFilename);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setFolderInput(initialFolderName);
+      setFilenameInput(initialFilename);
       setValidationError(null);
     }
-  }, [open, initialFolderName]);
+  }, [open, initialFolderName, initialFilename]);
 
   useEffect(() => {
     if (!open) return;
@@ -52,10 +63,27 @@ export function SaveToDriveModal({
   if (!open) return null;
 
   const cleanedPreview = folderInput.trim().replace(/\s+/g, ' ');
+  const cleanedFilenamePreview = filenameInput
+    .trim()
+    .replace(new RegExp(`\\${filenameExtension}$`, 'i'), '')
+    .replace(/\s+/g, ' ');
 
   const validateAndSubmit = (event?: React.FormEvent) => {
     event?.preventDefault();
     if (isSubmitting) return;
+
+    if (showFilenameInput) {
+      if (!cleanedFilenamePreview) {
+        setValidationError('Nama berkas PDF wajib diisi sebelum menyimpan ke Google Drive.');
+        return;
+      }
+      if (INVALID_FILENAME_CHARS_RE.test(cleanedFilenamePreview)) {
+        setValidationError(
+          'Nama berkas tidak boleh mengandung karakter / \\ : * ? " < > |.'
+        );
+        return;
+      }
+    }
 
     const cleaned = folderInput.trim().replace(/\s+/g, ' ');
     if (!cleaned) {
@@ -68,7 +96,7 @@ export function SaveToDriveModal({
     }
 
     setValidationError(null);
-    onConfirm(cleaned);
+    onConfirm(cleaned, showFilenameInput ? cleanedFilenamePreview : undefined);
   };
 
   const handleSelectChip = (name: string) => {
@@ -125,6 +153,35 @@ export function SaveToDriveModal({
 
         <form onSubmit={validateAndSubmit}>
           <div className="space-y-3.5 p-5 text-xs">
+            {showFilenameInput && (
+              <div>
+                <label
+                  htmlFor="drive-pdf-filename-input"
+                  className="mb-1.5 block font-medium text-[#16242d] dark:text-[#edf3f5]"
+                >
+                  Nama Berkas PDF
+                </label>
+                <div className="flex items-stretch">
+                  <input
+                    id="drive-pdf-filename-input"
+                    type="text"
+                    autoFocus
+                    disabled={isSubmitting}
+                    value={filenameInput}
+                    onChange={(e) => {
+                      setFilenameInput(e.target.value);
+                      if (validationError) setValidationError(null);
+                    }}
+                    placeholder="Contoh: Laporan-CXR-Pasien-01"
+                    className="w-full rounded-l-[4px] border border-r-0 border-[#c5b694] bg-[#f3eee2] px-3 py-2 font-mono text-xs text-[#16242d] placeholder:text-[#596870] outline-none transition-colors focus:border-[#162731] focus:bg-[#fbf9f4] dark:border-[#c8a86b]/30 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:placeholder:text-[#8fa3ad] dark:focus:border-[#5bf4e6] dark:focus:bg-[#15232d]"
+                  />
+                  <span className="inline-flex items-center rounded-r-[4px] border border-[#c5b694] bg-[#eae3d3] px-2.5 font-mono text-xs font-medium text-[#596870] dark:border-[#c8a86b]/30 dark:bg-[#15232d] dark:text-[#e9dfc8]">
+                    {filenameExtension}
+                  </span>
+                </div>
+              </div>
+            )}
+
             <div>
               <label
                 htmlFor="drive-folder-name-input"
@@ -135,7 +192,7 @@ export function SaveToDriveModal({
               <input
                 id="drive-folder-name-input"
                 type="text"
-                autoFocus
+                autoFocus={!showFilenameInput}
                 disabled={isSubmitting}
                 value={folderInput}
                 onChange={(e) => {
@@ -143,7 +200,7 @@ export function SaveToDriveModal({
                   if (validationError) setValidationError(null);
                 }}
                 placeholder="Contoh: Poli Paru, Uji Skripsi, Batch 1"
-                className="w-full rounded-[4px] border border-[#c5b694] bg-[#f3eee2] px-3 py-2 text-xs text-[#16242d] placeholder:text-[#596870] outline-none transition-colors focus:border-[#162731] focus:bg-white dark:border-[#c8a86b]/30 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:placeholder:text-[#aaaaaa] dark:focus:border-[#5bf4e6] dark:focus:bg-[#15232d]"
+                className="w-full rounded-[4px] border border-[#c5b694] bg-[#f3eee2] px-3 py-2 text-xs text-[#16242d] placeholder:text-[#596870] outline-none transition-colors focus:border-[#162731] focus:bg-[#fbf9f4] dark:border-[#c8a86b]/30 dark:bg-[#0c141a] dark:text-[#edf3f5] dark:placeholder:text-[#8fa3ad] dark:focus:border-[#5bf4e6] dark:focus:bg-[#15232d]"
               />
               <div className="mt-1.5 flex items-center justify-between gap-2 caption-mono text-[10px] text-[#596870] dark:text-[#8fa3ad]">
                 <span className="truncate">
@@ -151,6 +208,16 @@ export function SaveToDriveModal({
                   <strong className="text-[#16242d] dark:text-[#edf3f5]">
                     {cleanedPreview || '...'}
                   </strong>
+                  {showFilenameInput && (
+                    <>
+                      {' / '}
+                      <strong className="text-[#16242d] dark:text-[#e9dfc8]">
+                        {cleanedFilenamePreview
+                          ? `${cleanedFilenamePreview}${filenameExtension}`
+                          : `...${filenameExtension}`}
+                      </strong>
+                    </>
+                  )}
                 </span>
                 {cleanedPreview && (
                   <span className="shrink-0 whitespace-nowrap text-[#2b5945] dark:text-[#5bf4e6]">
@@ -238,7 +305,7 @@ export function SaveToDriveModal({
               ) : (
                 <>
                   <CloudUpload className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  <span>Buat/Pilih &amp; Simpan ke Drive</span>
+                  <span>{confirmLabel}</span>
                 </>
               )}
             </button>

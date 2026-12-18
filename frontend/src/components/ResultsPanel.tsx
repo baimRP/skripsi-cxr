@@ -16,7 +16,6 @@ import {
   KeyRound,
   Layers,
   Loader2,
-  Printer,
   ScanEye,
   Stethoscope,
 } from 'lucide-react';
@@ -33,7 +32,6 @@ import {
 } from '../types';
 import { GradCAMLightbox, type LightboxItem } from './GradCAMLightbox';
 import type { BatchQueueProgress } from './InputPanel';
-import { printClinicalReport } from './PrintableReport';
 import {
   DEFAULT_VIEWER_SETTINGS,
   RadiologyViewer,
@@ -82,6 +80,8 @@ interface ResultsPanelProps {
   driveSaveError: string | null;
   driveSaveAuthExpired: boolean;
   onSaveToDrive?: () => void;
+  onSavePdfToDrive?: () => void;
+  isSavingPdfToDrive?: boolean;
   onRenewAndSaveToDrive?: () => void;
   onRetryInspect?: () => void;
   onInspectFromCard?: (card: DealtTarotCard) => void;
@@ -328,16 +328,35 @@ function DriveStatusSubNotice({
   return null;
 }
 
-function PrintButton() {
+function SavePdfToDriveButton({
+  onSavePdfToDrive,
+  isSaving = false,
+}: {
+  onSavePdfToDrive?: () => void;
+  isSaving?: boolean;
+}) {
   return (
     <button
       type="button"
-      onClick={() => printClinicalReport()}
-      className="inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#c5b694] bg-[#fbf9f4] px-3 py-1 text-xs font-medium text-[#16242d] transition-colors hover:bg-[#f3eee2] dark:border-[#c8a86b]/40 dark:bg-transparent dark:text-[#edf3f5] dark:hover:bg-white/10"
-      title="Cetak laporan A4 lengkap atau simpan sebagai PDF"
+      disabled={!onSavePdfToDrive || isSaving}
+      onClick={onSavePdfToDrive}
+      className="inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#c5b694] bg-[#fbf9f4] px-3 py-1 text-xs font-medium text-[#16242d] transition-colors hover:bg-[#f3eee2] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#c8a86b]/40 dark:bg-transparent dark:text-[#edf3f5] dark:hover:bg-white/10"
+      title="Buat laporan PDF A4 dan simpan langsung ke folder Google Drive pilihan Anda"
     >
-      <Printer className="h-3.5 w-3.5 text-[#596870] dark:text-[#8fa3ad]" strokeWidth={1.75} />
-      <span>Cetak / Simpan PDF</span>
+      {isSaving ? (
+        <>
+          <Loader2
+            className="h-3.5 w-3.5 animate-spin text-[#2b5945] dark:text-[#5bf4e6]"
+            strokeWidth={1.75}
+          />
+          <span>Menyimpan PDF...</span>
+        </>
+      ) : (
+        <>
+          <FileText className="h-3.5 w-3.5 text-[#596870] dark:text-[#8fa3ad]" strokeWidth={1.75} />
+          <span>Simpan PDF ke Drive</span>
+        </>
+      )}
     </button>
   );
 }
@@ -578,6 +597,8 @@ function PrimarySummaryHeader({
   driveSaveAuthExpired,
   canReopenCardSpread,
   onSaveToDrive,
+  onSavePdfToDrive,
+  isSavingPdfToDrive,
   onRenewAndSaveToDrive,
   onOpenCardSpread,
 }: {
@@ -590,6 +611,8 @@ function PrimarySummaryHeader({
   driveSaveAuthExpired: boolean;
   canReopenCardSpread?: boolean;
   onSaveToDrive?: () => void;
+  onSavePdfToDrive?: () => void;
+  isSavingPdfToDrive?: boolean;
   onRenewAndSaveToDrive?: () => void;
   onOpenCardSpread?: () => void;
 }) {
@@ -636,7 +659,10 @@ function PrimarySummaryHeader({
               canSave={canSaveToDrive}
               onSave={onSaveToDrive}
             />
-            <PrintButton />
+            <SavePdfToDriveButton
+              onSavePdfToDrive={onSavePdfToDrive}
+              isSaving={isSavingPdfToDrive}
+            />
           </div>
         </div>
 
@@ -762,7 +788,10 @@ function PrimarySummaryHeader({
             canSave={canSaveToDrive}
             onSave={onSaveToDrive}
           />
-          <PrintButton />
+          <SavePdfToDriveButton
+            onSavePdfToDrive={onSavePdfToDrive}
+            isSaving={isSavingPdfToDrive}
+          />
         </div>
       </div>
 
@@ -1037,6 +1066,8 @@ export function ResultsPanel({
   driveSaveError,
   driveSaveAuthExpired,
   onSaveToDrive,
+  onSavePdfToDrive,
+  isSavingPdfToDrive = false,
   onRenewAndSaveToDrive,
   onRetryInspect,
   onInspectFromCard,
@@ -1299,6 +1330,8 @@ export function ResultsPanel({
             driveSaveAuthExpired={driveSaveAuthExpired}
             canReopenCardSpread={canReopenCardSpread}
             onSaveToDrive={onSaveToDrive}
+            onSavePdfToDrive={onSavePdfToDrive}
+            isSavingPdfToDrive={isSavingPdfToDrive}
             onRenewAndSaveToDrive={onRenewAndSaveToDrive}
             onOpenCardSpread={onOpenCardSpread}
           />
